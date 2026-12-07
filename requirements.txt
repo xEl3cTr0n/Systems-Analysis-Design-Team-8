@@ -1,3 +1,4 @@
 Django>=5.2,<5.3
-# Only needed when PANTRYPAL_AI_PROVIDER=anthropic; the app runs without it.
+# AI providers. Only the one selected by PANTRYPAL_AI_PROVIDER is used; the app runs without them.
+google-genai>=3.7,<4
 anthropic>=2.17,<3

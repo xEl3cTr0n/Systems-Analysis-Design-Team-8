@@ -57,10 +57,14 @@ LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
 
 # --- PantryPal external services (Deliverable 3) ------------------------------
-# AI provider: "demo" (local stand-in, nothing leaves the server), "anthropic"
-# (Claude API; needs ANTHROPIC_API_KEY or `ant auth login`), or "off".
-PANTRYPAL_AI_PROVIDER = os.environ.get('PANTRYPAL_AI_PROVIDER', 'demo').strip().lower()
-PANTRYPAL_AI_MODEL = os.environ.get('PANTRYPAL_AI_MODEL', 'claude-opus-5-5')
+# AI provider: "gemini" (Google Gemini; needs GEMINI_API_KEY), "demo" (local
+# stand-in, nothing leaves the server), "anthropic" (Claude API; needs
+# ANTHROPIC_API_KEY or `ant auth login`), or "off". Defaults to gemini when a
+# Gemini key is set, otherwise demo.
+_GEMINI_KEY_SET = bool(os.environ.get('GEMINI_API_KEY') or os.environ.get('GOOGLE_API_KEY'))
+PANTRYPAL_AI_PROVIDER = os.environ.get('PANTRYPAL_AI_PROVIDER', 'gemini' if _GEMINI_KEY_SET else 'demo').strip().lower()
+GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.8-flash')
+PANTRYPAL_AI_MODEL = os.environ.get('PANTRYPAL_AI_MODEL', 'claude-opus-5-5')  # used by the anthropic provider
 PANTRYPAL_AI_TIMEOUT_SECONDS = 30  # Proposed in D3; Product Owner approval pending.
 PANTRYPAL_SCAN_MAX_BYTES = 3_500_000  # Keeps base64 photos under the provider's 5 MB image limit.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5_000_000

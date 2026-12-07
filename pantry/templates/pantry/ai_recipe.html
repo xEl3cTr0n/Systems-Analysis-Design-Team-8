@@ -7,9 +7,10 @@
     <p class="eyebrow">AI-GENERATED RECIPE{% if demo %} · DEMO PROVIDER{% endif %}</p>
     <h1>{{ recipe.title }}</h1>
     <p class="item-meta">{{ recipe.est_cook_minutes }} min{% if recipe.effort_level %} · {{ recipe.effort_level|capfirst }} effort{% endif %}{% if recipe.cleanup_level %} · {{ recipe.cleanup_level|capfirst }} cleanup{% endif %}</p>
-    <span class="recipe-tag ai-tag">AI-generated · checked against your pantry</span>
+    <span class="recipe-tag ai-tag">AI-generated · {% if mode == 'extra' %}checked against your exclusions{% else %}checked against your pantry{% endif %}</span>
     <h2 class="subhead">Ingredients</h2>
-    <p class="ingredient-line">{% for name in recipe.ingredients %}<span>{{ name }}</span>{% endfor %}</p>
+    <p class="ingredient-line">{% for name in recipe.have %}<span>{{ name }}</span>{% endfor %}{% for name in recipe.extra %}<span class="missing-buy">{{ name }}</span>{% endfor %}</p>
+    {% if recipe.extra %}<p class="item-meta">To buy: <strong>{{ recipe.extra|join:", " }}</strong></p>{% endif %}
     <h2 class="subhead">Preparation</h2>
     <ol class="steps">{% for step in recipe.steps %}<li>{{ step }}</li>{% endfor %}</ol>
     <p class="footnote">AI recipes are not reviewed by the team. Use your judgement, cook food through, and check labels for allergens.</p>
@@ -22,9 +23,9 @@
 
   {% if kind != 'input' %}
   <form class="js-generate actions" method="post" action="{% url 'generate_recipe' %}">
-    {% csrf_token %}<input type="hidden" name="time" value="{{ time }}">
+    {% csrf_token %}<input type="hidden" name="time" value="{{ time }}"><input type="hidden" name="mode" value="{{ mode }}">
     <button class="button {% if kind == 'ok' %}secondary{% else %}primary{% endif %}" type="submit">{% if kind == 'ok' %}Generate another{% else %}Try again{% endif %}</button>
-    <a class="button secondary" href="{% url 'home' %}#recipes">Back to my pantry</a>
+    <a class="button secondary" href="{% url 'chef' %}">Open recipe chat</a>
   </form>
   {% endif %}
 

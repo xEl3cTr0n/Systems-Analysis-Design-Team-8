@@ -14,8 +14,9 @@ from django.utils import timezone
 
 from . import ai
 from .catalog import CatalogError, load_catalog, validate_catalog
+from .matching import ingredient_key
 from .models import ConsentRecord, Ingredient, IngredientExclusion, PantryItem, Recipe, RecipeIngredient
-from .recipes import recommend
+from .recipes import MODE_EXTRA, blocked_ingredient_ids, exclusion_terms, recommend
 
 PASSWORD = 'a-strong-passphrase-928'
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
@@ -277,13 +278,12 @@ class PreferenceTests(Base):
 
 
 class RecommendationTests(Base):
-    def matches(self, max_minutes=None):
+    def matches(self, max_minutes=None, mode='have'):
         items = list(PantryItem.objects.filter(user=self.user).select_related('ingredient'))
-        excluded = set(IngredientExclusion.objects.filter(user=self.user).values_list('ingredient_id', flat=True))
-        return recommend(items, excluded, max_minutes)
+        return recommend(items, blocked_ingredient_ids(exclusion_terms(self.user)), max_minutes, mode)
 
-    def titles(self, max_minutes=None):
-        return [m.recipe.title for m in self.matches(max_minutes)[0]]
+    def titles(self, max_minutes=None, mode='have'):
+        return [m.recipe.title for m in self.matches(max_minutes, mode)]
 
     def test_recipe_filters_and_invalid_time(self):
         for name in ['Eggs', 'Rice', 'Spinach']:
@@ -302,23 +302,23 @@ class RecommendationTests(Base):
         self.add('eggs')
         self.add('rice')
         self.assertNotIn('Spinach egg rice bowl', self.titles())
-        near = [m for m in self.matches()[1] if m.recipe.title == 'Spinach egg rice bowl']
-        self.assertEqual(near[0].missing, ['spinach'])
+        extra = [m for m in self.matches(mode=MODE_EXTRA) if m.recipe.title == 'Spinach egg rice bowl']
+        self.assertEqual(extra[0].missing, ['spinach'])
 
     def test_optional_ingredients_do_not_block_and_excluded_optional_is_skipped(self):
         for name in ['tortillas', 'eggs', 'cheese']:
             self.add(name)
-        match = next(m for m in self.matches()[0] if m.recipe.title == 'Cheesy egg quesadilla')
+        match = next(m for m in self.matches() if m.recipe.title == 'Cheesy egg quesadilla')
         self.assertEqual(match.optional_other, ['bell peppers'])
         self.exclude('bell peppers')
-        match = next(m for m in self.matches()[0] if m.recipe.title == 'Cheesy egg quesadilla')
+        match = next(m for m in self.matches() if m.recipe.title == 'Cheesy egg quesadilla')
         self.assertEqual(match.skipped, ['bell peppers'])
 
     def test_use_soon_items_rank_first_and_limit_is_five(self):
         for name in ['eggs', 'rice', 'spinach', 'tomatoes', 'black beans', 'frozen peas', 'cheese', 'tortillas']:
             self.add(name)
         self.add('frozen peas', days=1)
-        matches, _ = self.matches()
+        matches = self.matches()
         self.assertLessEqual(len(matches), 5)
         self.assertEqual(matches[0].recipe.title, 'Veggie fried rice')
         self.assertEqual(matches[0].uses_soon, ['frozen peas'])
@@ -337,8 +337,9 @@ VALID = {
 
 
 class RecipeValidationTests(TestCase):
-    def check(self, change=None, pantry=('eggs', 'rice'), excluded=(), limit=None):
-        return ai.validate_recipe({**VALID, **(change or {})}, set(pantry), set(excluded), limit)
+    def check(self, change=None, pantry=('eggs', 'rice'), excluded=(), limit=None, **kwargs):
+        terms = [ingredient_key(e) for e in excluded]
+        return ai.validate_recipe({**VALID, **(change or {})}, set(pantry), terms, limit, **kwargs)
 
     def test_valid_recipe_passes_and_is_cleaned(self):
         recipe = self.check({'title': '  Egg fried rice ', 'ingredients': ['Eggs', ' rice', 'eggs']})
@@ -359,7 +360,29 @@ class RecipeValidationTests(TestCase):
             with self.assertRaises(ai.RecipeRejected, msg=str(change) + str(kwargs)):
                 self.check(change, **kwargs)
         with self.assertRaises(ai.RecipeRejected):
-            ai.validate_recipe(['not', 'a', 'dict'], {'eggs'}, set(), None)
+            ai.validate_recipe(['not', 'a', 'dict'], {'eggs'}, [], None)
+
+    def test_plural_and_spacing_count_as_available(self):
+        recipe = self.check({'ingredients': ['egg', 'Rice']})
+        self.assertEqual(recipe['have'], ['egg', 'rice'])
+
+    def test_whole_word_exclusions(self):
+        with self.assertRaises(ai.RecipeRejected):
+            self.check({'ingredients': ['coconut milk']}, pantry=('coconut milk',), excluded=('milk',))
+        self.check({'ingredients': ['eggplant']}, pantry=('eggplant',), excluded=('egg',))
+
+    def test_extra_mode_lists_ingredients_to_buy(self):
+        recipe = self.check({'ingredients': ['eggs', 'rice', 'scallions']}, allow_extra=True)
+        self.assertEqual((recipe['have'], recipe['extra']), (['eggs', 'rice'], ['scallions']))
+        with self.assertRaises(ai.RecipeRejected):
+            self.check({'ingredients': ['eggs', 'a', 'b', 'c']}, allow_extra=True, max_extra=2)
+        with self.assertRaises(ai.RecipeRejected):  # must still use something you have
+            self.check({'ingredients': ['bacon']}, allow_extra=True)
+
+    def test_staples_only_when_allowed(self):
+        with self.assertRaises(ai.RecipeRejected):
+            self.check({'ingredients': ['eggs', 'salt']})
+        self.assertEqual(self.check({'ingredients': ['eggs', 'salt', 'cooking oil']}, allow_staples=True)['extra'], [])
 
 
 @override_settings(PANTRYPAL_AI_PROVIDER='demo')

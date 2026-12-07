@@ -33,6 +33,7 @@
     <a href="{% url 'home' %}#pantry">My pantry</a>
     <a href="{% url 'home' %}#recipes">Find a meal</a>
     <a href="{% url 'add_item' %}">Add item</a>
+    {% if AI_ENABLED %}<a href="{% url 'chef' %}">Chat</a>{% endif %}
     <a href="{% url 'preferences' %}">Preferences</a>
   </nav>
   {% endif %}

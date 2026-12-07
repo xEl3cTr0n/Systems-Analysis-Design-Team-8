@@ -17,6 +17,8 @@ from django.db.models.functions import Length, Trim
 from django.db.models.lookups import GreaterThan
 from django.utils import timezone
 
+from .matching import ingredient_key
+
 USE_SOON_DAYS = 3  # D2: "use soon" is today through three days ahead.
 
 
@@ -44,30 +46,39 @@ class Ingredient(models.Model):
     def __str__(self):
         return self.name
 
-    @staticmethod
-    def _variants(name):
-        """Singular/plural spellings tried before a new catalog name is created.
-
-        Normalization rules are not approved yet (D3), so this stays
-        conservative: it only links names that differ by a trailing s or es.
-        """
-        variants = [name + 's', name + 'es']
-        if name.endswith('es'):
-            variants.append(name[:-2])
-        if name.endswith('s'):
-            variants.append(name[:-1])
-        return [v for v in variants if v and v != name]
+    @classmethod
+    def curated(cls):
+        """Team-seeded catalog names: safe to show to every user."""
+        return cls.objects.filter(Q(category__gt='') | Q(recipe_lines__isnull=False)).distinct()
 
     @classmethod
     def find(cls, raw_name):
-        """Return the catalog ingredient for a name, or None. Never creates."""
+        """Return the catalog ingredient for a name, or None. Never creates.
+
+        Exact name first, then a name with the same matching key (case,
+        spacing and plural differences, see pantry.matching). Curated
+        names win over names other users added.
+        """
         name = normalize_name(raw_name)
         if not name:
             return None
         match = cls.objects.filter(name=name).first()
         if match:
             return match
-        return cls.objects.filter(name__in=cls._variants(name)).order_by('name').first()
+        key = ingredient_key(name)
+        candidates = [i for i in cls.objects.all() if ingredient_key(i.name) == key]
+        if not candidates:
+            return None
+        curated = set(cls.curated().filter(id__in=[c.id for c in candidates]).values_list('id', flat=True))
+        return sorted(candidates, key=lambda i: (i.id not in curated, i.name))[0]
+
+    @classmethod
+    def standard_label(cls, raw_name):
+        """Curated catalog name for a name differing only by case, spacing or plural."""
+        found = cls.find(raw_name)
+        if found and cls.curated().filter(id=found.id).exists():
+            return found.name
+        return None
 
     @classmethod
     def resolve(cls, raw_name):

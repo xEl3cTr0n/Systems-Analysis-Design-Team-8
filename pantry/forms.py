@@ -2,7 +2,10 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import PantryItem, Recipe
+from .chef import MAX_MESSAGE_CHARS, SOURCES
+from .matching import suggest
+from .models import Ingredient, PantryItem, Recipe
+from .recipes import MODES
 
 MAX_EXCLUSIONS = 50
 TIME_ERROR = (
@@ -55,12 +58,38 @@ class ItemForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if not with_request_id:
             del self.fields['request_id']
+        self.suggestion = None
+        self.typed_name = ''
+        # "Use suggestion" button (Milan): swap the typed name for the suggested catalog name.
+        if self.is_bound and self.data.get('use_suggestion'):
+            data = self.data.copy()
+            data['display_name'] = self.data['use_suggestion']
+            self.data = data
 
     def clean_display_name(self):
         value = ' '.join(self.cleaned_data['display_name'].split())
         if not value:
             raise forms.ValidationError('Ingredient name is required.')
+        # Differs from a catalog name only by plural or spacing: use the catalog name.
+        label = Ingredient.standard_label(value)
+        if label and value.casefold() != label:
+            return label
         return value
+
+    def clean(self):
+        cleaned = super().clean()
+        name = cleaned.get('display_name')
+        if not name or self.data.get('keep_as_typed'):
+            return cleaned
+        # Editing without changing the name should not ask again.
+        if self.instance.pk and name == self.instance.display_name:
+            return cleaned
+        match = suggest(name, Ingredient.curated().values_list('name', flat=True))
+        if match:
+            self.suggestion = match
+            self.typed_name = name
+            self.add_error('display_name', f'Did you mean "{match}"?')
+        return cleaned
 
 
 class ExclusionForm(forms.Form):
@@ -84,3 +113,32 @@ class ScanForm(forms.Form):
         label='Photo of one food item',
         widget=forms.ClearableFileInput(attrs={'accept': 'image/jpeg,image/png,image/gif,image/webp', 'capture': 'environment'}),
     )
+
+
+class ChefForm(forms.Form):
+    message = forms.CharField(
+        max_length=MAX_MESSAGE_CHARS, strip=True,
+        error_messages={'required': 'Type a message, like "I have eggs, rice and spinach".',
+                        'max_length': f'Keep messages under {MAX_MESSAGE_CHARS} characters.'},
+        widget=forms.Textarea(attrs={
+            'rows': 2, 'placeholder': 'e.g. I have chicken, rice and broccoli. Something spicy?',
+            'maxlength': MAX_MESSAGE_CHARS,
+        }),
+    )
+    mode = forms.ChoiceField(choices=MODES, initial='have', widget=forms.RadioSelect)
+    source = forms.ChoiceField(choices=SOURCES, initial='create', widget=forms.RadioSelect)
+    use_pantry = forms.BooleanField(required=False, initial=True, label='Include my saved pantry')
+    time = forms.CharField(required=False, label='Time limit (minutes, optional)', widget=forms.NumberInput(attrs={
+        'min': Recipe.MIN_MINUTES, 'max': Recipe.MAX_MINUTES, 'step': 1, 'inputmode': 'numeric', 'placeholder': 'Any',
+    }))
+
+    def __init__(self, *args, online=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not online:
+            self.fields['source'].choices = SOURCES[:1]
+
+    def clean_time(self):
+        minutes, error = parse_time_limit(self.cleaned_data.get('time'))
+        if error:
+            raise forms.ValidationError(error)
+        return minutes

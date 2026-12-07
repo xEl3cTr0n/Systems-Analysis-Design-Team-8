@@ -1,6 +1,6 @@
 # PantryPal
 
-A mobile-friendly, server-backed app for Systems Analysis and Design Team 8. Students keep a private pantry, get curated recipe matches that use up food first, and can (with permission) generate AI recipes or scan a food photo. The build follows the Deliverable 3 ERD, data dictionary, external-systems table and sequence diagrams SD-01 and SD-02.
+A mobile-friendly, server-backed app for Systems Analysis and Design Team 8. Students keep a private pantry, get curated recipe matches that use up food first, and can (with permission) chat with a Gemini-powered recipe assistant that creates recipes or finds them online, generate a one-off AI recipe, or scan a food photo. The build follows the Deliverable 3 ERD, data dictionary, external-systems table and sequence diagrams SD-01 and SD-02.
 
 ## Run locally
 
@@ -21,11 +21,20 @@ Run the automated checks with `python manage.py test`.
 ## What works
 
 - **Accounts.** Sign up, sign in and out, and delete the account along with its pantry, exclusions and consent records.
-- **Pantry (PANTRY_ITEM).** Add, edit and confirm removal of items, with a fridge, freezer or pantry location and an optional date. Each name is linked to a shared **ingredient catalog** (INGREDIENT). Matching is case-insensitive and whitespace-insensitive, and singular/plural forms such as "egg"/"eggs" or "tomato"/"tomatoes" are linked. The add form suggests catalog names as you type.
+- **Pantry (PANTRY_ITEM).** Add, edit and confirm removal of items, with a fridge, freezer or pantry location and an optional date. Each name is linked to a shared **ingredient catalog** (INGREDIENT). Matching is case-insensitive and whitespace-insensitive, and singular/plural forms such as "egg"/"eggs", "tomato"/"tomatoes" or "berry"/"berries" are linked. The add form suggests catalog names as you type, and a likely typo ("spinch") asks *Did you mean "spinach"?* with **Use "spinach"** and **Keep "spinch"** buttons. Suggestions only ever come from the curated catalog and your own items, never from names other students typed.
 - **Safe repeat on Confirm (SD-02).** Opening an add or confirm screen issues one request ID. A double tap, or a retry after a lost response, returns the already-saved item instead of creating a second one, enforced by `UNIQUE (user_id, request_id)`. If a save fails, the form stays on screen with "Could not save item. Try again." and no success message.
 - **Date reminders.** "Use soon" (today through three days ahead), "Entered date has passed" and "No date entered" are computed on each request, not stored.
-- **Curated recipes (RECIPE / RECIPE_INGREDIENT).** A recipe matches when every *required* ingredient is in your pantry, no required ingredient is excluded, and it fits the optional 1–120 minute limit. Optional ingredients are shown as extras. Matches that use "use soon" items rank first, and up to five are shown, plus "one ingredient away" suggestions that name the missing item.
-- **Exclusions (INGREDIENT_EXCLUSION).** Stored as one row per catalog ingredient.
+- **Ingredient filter: "Only what I have" vs "Allow extra ingredients".** Every recipe surface (curated matches, the AI recipe and the recipe chat) has this switch.
+  - *Only what I have:* curated recipes need every required ingredient in your pantry (up to five shown). AI recipes may use only your ingredients plus basic staples (water, salt, pepper, cooking oil); anything else is rejected before display.
+  - *Allow extra ingredients:* curated recipes may need up to three more items, sorted by fewest missing, with a "Need N more" tag and a "To buy:" line. AI recipes may add up to five extras, which are highlighted.
+- **Curated recipes (RECIPE / RECIPE_INGREDIENT).** No required ingredient may be excluded, and the recipe must fit the optional 1–120 minute limit. Optional ingredients are shown as extras. Matches that use "use soon" items rank first.
+- **Exclusions (INGREDIENT_EXCLUSION).** Stored as one row per catalog ingredient. An exclusion matches whole words and plurals, so excluding "nut" blocks "nuts" but not "nutmeg", and excluding "pepper" also blocks "bell peppers".
+- **Recipe chat (`/chef/`, "Chat" in the nav).** Requires the AI recipe consent. Type what you have ("I have chicken, rice and broccoli, something spicy?") and the assistant picks out the ingredients, remembers them for the conversation (shown as removable chips), and replies with up to three recipes. Options next to the message box:
+  - **Create new recipes:** the AI writes original recipes.
+  - **Find recipes online:** Gemini searches the web with Google Search grounding and curates published recipes, each linked to its source, plus a "Web sources used" list.
+  - The ingredient filter above, "Include my saved pantry", and a time limit.
+
+  Every recipe, created or found online, goes through the same validation as SD-01 (exclusions, the ingredient filter, time limit, required fields) before it is shown. Recipes that fail are dropped with a note. If the provider is unavailable, the chat shows D3's error message and curated matches instead. Only ingredient names, exclusion names, the time limit and the last few chat messages are sent.
 - **AI recipe generation (SD-01).** Requires consent first. Only the names of usable pantry ingredients and the time limit are sent. The call has a 30-second timeout, no automatic retries, and a Generating… screen with Cancel. Every reply is validated (title, time, ingredients, instructions, pantry-only, no exclusions, within the limit) before it is shown with an AI label. Failures show D3's messages, and an unavailable provider falls back to curated recommendations.
 - **AI food-photo scan.** Requires consent first. One JPEG/PNG/GIF/WebP photo of up to 3.5 MB is sent and is not stored. The suggestion opens the editable confirm screen, and nothing is saved until you confirm.
 - **Consent (CONSENT_RECORD).** Grant and withdraw per purpose in Preferences. Withdrawing sets `withdrawn_at` and re-granting adds a new row, so the history is kept.
@@ -34,12 +43,19 @@ Run the automated checks with `python manage.py test`.
 
 ## AI providers
 
-Set `PANTRYPAL_AI_PROVIDER` before starting the server:
+Set `PANTRYPAL_AI_PROVIDER` before starting the server. To use Gemini:
+
+```sh
+export GEMINI_API_KEY=your-key-here
+python manage.py runserver
+```
+
 
 | Value | What happens |
 |---|---|
-| `demo` (default) | A local, rule-based stand-in. Nothing leaves your computer. Recipes are labeled "demo provider", and the photo "scan" reads the file name (for example `black_beans.jpg`). Use this for class demos and testing. |
-| `anthropic` | Uses Claude (`claude-opus-5-5` by default; override with `PANTRYPAL_AI_MODEL`) through the official `anthropic` SDK. Sign in with `ant auth login`, or set `ANTHROPIC_API_KEY`. Requests use structured JSON output (the ingredient list is limited to your pantry names) and server-side refusal fallback. |
+| `gemini` (default when `GEMINI_API_KEY` or `GOOGLE_API_KEY` is set) | Uses Google Gemini (`gemini-3.8-flash` by default; override with `GEMINI_MODEL`) through the official `google-genai` SDK. Created recipes, chat replies and photo scans use JSON output with a response schema. "Find recipes online" turns on the Google Search tool instead (Gemini does not combine it with a schema here, so the JSON is read from the reply text) and links each recipe to the page it came from. Get a key at https://aistudio.google.com/apikey. |
+| `demo` (default with no key) | A local, rule-based stand-in. Nothing leaves your computer. Recipes are labeled "demo provider", "Find recipes online" searches the curated catalog instead of the web, and the photo "scan" reads the file name (for example `black_beans.jpg`). Use this for class demos and testing. |
+| `anthropic` | Uses Claude (`claude-opus-5-5` by default; override with `PANTRYPAL_AI_MODEL`) through the official `anthropic` SDK. Sign in with `ant auth login`, or set `ANTHROPIC_API_KEY`. Requests use structured JSON output and server-side refusal fallback. The recipe chat supports "Create new recipes" only with this provider. |
 | `off` | AI features are hidden. Manual entry and curated recipes still work. |
 
 ## Curating recipes
@@ -56,7 +72,7 @@ The loader rejects recipes the data dictionary forbids, such as no required ingr
 
 | Variable | Purpose |
 |---|---|
-| `PANTRYPAL_AI_PROVIDER`, `PANTRYPAL_AI_MODEL` | See above |
+| `PANTRYPAL_AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `PANTRYPAL_AI_MODEL` | See above |
 | `GA_MEASUREMENT_ID` | Loads Google Analytics (fire-and-forget) only when set. What is collected and the consent notice still need approval. |
 | `PANTRYPAL_DB_PATH` | SQLite file location |
 | `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS` | Production overrides |
@@ -67,9 +83,11 @@ These are implemented as proposed and are easy to change, but still need Product
 
 - 30 s AI timeout, no automatic retries, 429 handled like a 5xx, 5 s database timeout with one read retry.
 - The 1–120 minute range, the effort and cleanup labels, and the fridge/freezer/pantry labels.
-- Ingredient normalization rules (currently trim, case, spacing and s/es plurals).
+- Ingredient normalization rules (currently trim, case, spacing, s/es/ies plurals, and whole-word exclusion matching).
+- The ingredient filter limits (up to three missing items for curated recipes, five extras for AI recipes) and the staples assumed in "Only what I have" mode.
+- Whether recipes found online may be shown when the source site's terms limit reuse. Today the title, the steps as Gemini summarizes them, and a link are shown.
 - No "no duplicate entries" rule. Two cartons of eggs with the same date are allowed. Add `UNIQUE (user_id, ingredient_id, expiration_date)` if the team decides otherwise.
-- AI recipes are shown but not stored. A validated AI recipe could be saved as a `RECIPE` row with `source_type='ai'`.
+- AI recipes and chat history are not stored in the database (the chat lives in the signed-in session and is cleared by "New chat" or signing out). A validated AI recipe could be saved as a `RECIPE` row with `source_type='ai'`.
 - Consent retention, image format and size limits, and what Google Analytics collects.
 
 ## Not yet ready for public use

@@ -15,7 +15,12 @@
     {% if scanned %}<input type="hidden" name="scanned" value="1">{% endif %}
     {% include 'pantry/form_fields.html' %}
     <div class="actions">
+      {% if form.suggestion %}
+      <button class="button primary" type="submit" name="use_suggestion" value="{{ form.suggestion }}">Use "{{ form.suggestion }}"</button>
+      <button class="button secondary" type="submit" name="keep_as_typed" value="1">Keep "{{ form.typed_name }}"</button>
+      {% else %}
       <button class="button primary" type="submit">{% if scanned %}Confirm and save{% elif form.instance.pk %}Save changes{% else %}Save ingredient{% endif %}</button>
+      {% endif %}
       <a class="button secondary" href="{% url 'home' %}#pantry">Cancel</a>
     </div>
   </form>

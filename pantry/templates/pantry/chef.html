@@ -1,0 +1,109 @@
+{% extends 'pantry/base.html' %}
+{% block title %}Recipe chat · PantryPal{% endblock %}
+{% block content %}
+<section class="card chat-card">
+  <div class="chat-head">
+    <div>
+      <p class="eyebrow">RECIPE ASSISTANT{% if provider == 'gemini' %} · GEMINI{% elif provider == 'demo' %} · DEMO PROVIDER{% endif %}</p>
+      <h1>What should I cook?</h1>
+      <p class="muted">Tell me what you have, or ask for something specific. I'll check every recipe against your exclusions{% if excluded %} ({{ excluded|join:", " }}){% endif %} and filters before showing it.</p>
+    </div>
+    {% if messages_list %}<form method="post" action="{% url 'chef_clear' %}">{% csrf_token %}<button class="button secondary compact" type="submit">New chat</button></form>{% endif %}
+  </div>
+
+  <div class="chat-log" aria-live="polite">
+    {% for m in messages_list %}
+    <div class="bubble {{ m.role }}{% if m.error %} error{% endif %}"{% if forloop.last %} id="latest"{% endif %}>
+      {% if m.role == 'user' %}
+        <p>{{ m.text }}</p>
+        {% if m.meta %}<span class="bubble-meta">{{ m.meta }}</span>{% endif %}
+      {% else %}
+        <p{% if m.error %} role="alert"{% endif %}>{{ m.text }}</p>
+        {% for r in m.recipes %}
+        <article class="chat-recipe">
+          <div class="recipe-header">
+            <div>
+              <h3>{{ r.title }}</h3>
+              <p class="item-meta">{{ r.est_cook_minutes }} min{% if r.effort_level %} · {{ r.effort_level|capfirst }} effort{% endif %}{% if r.cleanup_level %} · {{ r.cleanup_level|capfirst }} cleanup{% endif %}</p>
+            </div>
+            {% if r.origin == 'online' %}<span class="recipe-tag web-tag">Found online</span>{% else %}<span class="recipe-tag ai-tag">AI-generated</span>{% endif %}
+          </div>
+          <p class="ingredient-line">{% for name in r.have %}<span>{{ name }}</span>{% endfor %}{% for name in r.extra %}<span class="missing-buy">{{ name }}</span>{% endfor %}</p>
+          {% if r.extra %}<p class="item-meta">To buy: <strong>{{ r.extra|join:", " }}</strong></p>{% endif %}
+          {% if r.source_name or r.source_url %}<p class="item-meta">Source: {% if r.source_url %}<a href="{{ r.source_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ r.source_name|default:r.source_url }} ↗</a>{% else %}{{ r.source_name }}{% endif %}</p>{% endif %}
+          <details><summary>View preparation</summary><ol>{% for step in r.steps %}<li>{{ step }}</li>{% endfor %}</ol></details>
+        </article>
+        {% endfor %}
+        {% if m.sources %}
+        <details class="sources"><summary>Web sources used ({{ m.sources|length }})</summary>
+          <ul>{% for s in m.sources %}<li><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ s.title }}</a></li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+        {% if m.fallback %}
+        <p class="item-meta">Curated recipes you can make instead:</p>
+        <ul class="fallback">{% for f in m.fallback %}<li><a href="{% url 'home' %}#recipes">{{ f.title }}</a> · {{ f.minutes }} min{% if f.missing %} · to buy: {{ f.missing|join:", " }}{% endif %}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if m.recipes %}<span class="bubble-meta">{% if m.demo %}Demo provider. {% endif %}AI recipes are not reviewed by the team. Cook food through and check labels for allergens.</span>{% endif %}
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="empty chat-empty">
+      <strong>Start with what's in your kitchen.</strong>
+      <p>Try "I have eggs, rice and spinach" or "something warm with chickpeas in 20 minutes".</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if chat_ingredients %}
+  <div class="chat-ingredients" id="ingredients">
+    <span class="item-meta">Ingredients from this chat:</span>
+    {% for name in chat_ingredients %}
+    <form method="post" action="{% url 'chef_remove_ingredient' %}">{% csrf_token %}<input type="hidden" name="name" value="{{ name }}"><button class="chip" type="submit" aria-label="Remove {{ name }}">{{ name }} <span aria-hidden="true">×</span></button></form>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <form method="post" class="composer js-generate" id="composer">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="composer-options">
+      <fieldset class="segmented">
+        <legend>Ingredients</legend>
+        {% for radio in form.mode %}<label>{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}
+      </fieldset>
+      {% if online %}
+      <fieldset class="segmented">
+        <legend>Recipes</legend>
+        {% for radio in form.source %}<label>{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}
+      </fieldset>
+      {% else %}<input type="hidden" name="source" value="create">{% endif %}
+      <div class="composer-row">
+        <label class="check">{{ form.use_pantry }} {{ form.use_pantry.label }}</label>
+        <label class="inline-time">{{ form.time.label }} {{ form.time }}</label>
+      </div>
+      {% if form.time.errors %}<div class="errors" role="alert">{{ form.time.errors }}</div>{% endif %}
+      <p class="help">"Only what I have" assumes water, salt, pepper and cooking oil.</p>
+    </div>
+    <label class="visually-hidden" for="{{ form.message.id_for_label }}">Message</label>
+    <div class="composer-input">
+      {{ form.message }}
+      <button class="button primary" type="submit">Send</button>
+    </div>
+    {% if form.message.errors %}<div class="errors" role="alert">{{ form.message.errors }}</div>{% endif %}
+  </form>
+</section>
+{% include 'pantry/_generating.html' with label='Finding recipes…' %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var box = document.getElementById('id_message');
+  if (!box) return;
+  box.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); box.form.requestSubmit(); }
+  });
+  var latest = document.getElementById('latest');
+  if (latest && location.hash === '#latest') latest.scrollIntoView({block: 'start'});
+})();
+</script>
+{% endblock %}

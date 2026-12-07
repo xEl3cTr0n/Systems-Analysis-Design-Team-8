@@ -13,10 +13,11 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import ai
-from .forms import ExclusionForm, ItemForm, ScanForm, SignUpForm, parse_time_limit
+from . import ai, chef
+from .forms import ChefForm, ExclusionForm, ItemForm, ScanForm, SignUpForm, parse_time_limit
+from .matching import ingredient_key
 from .models import ConsentRecord, Ingredient, IngredientExclusion, PantryItem
-from .recipes import excluded_ingredient_ids, recommend
+from .recipes import MODE_EXTRA, MODES, blocked_ingredient_ids, exclusion_terms, parse_mode, recommend
 
 log = logging.getLogger('pantry')
 
@@ -29,7 +30,8 @@ EMPTY_PANTRY = 'Add pantry items to generate a recipe.'
 CONSENT_COPY = {
     ConsentRecord.RECIPE_GENERATION: {
         'title': 'Generate recipes with AI',
-        'sends': 'the names of the pantry ingredients a recipe could use (minus any you exclude) and your time limit',
+        'sends': ('the names of the pantry ingredients a recipe could use (minus any you exclude), your time limit, '
+                  'and what you type in the recipe chat'),
         'never': 'your name, email, dates or storage locations',
     },
     ConsentRecord.IMAGE_PROCESSING: {
@@ -52,8 +54,20 @@ def load_pantry(user):
     raise DatabaseError('pantry read failed twice')
 
 
-def catalog_names():
-    return list(Ingredient.objects.values_list('name', flat=True)[:500])
+def catalog_names(user=None):
+    """Names for typing suggestions: the curated catalog plus the user's own items.
+
+    Names other users added are never shown.
+    """
+    names = set(Ingredient.curated().values_list('name', flat=True))
+    if user is not None:
+        names.update(PantryItem.objects.filter(user=user).values_list('ingredient__name', flat=True))
+    return sorted(names)[:500]
+
+
+def exclusion_names(user):
+    return list(IngredientExclusion.objects.filter(user=user).order_by('ingredient__name')
+                .values_list('ingredient__name', flat=True))
 
 
 def safe_next(request, default):
@@ -89,7 +103,7 @@ def save_confirmed_item(user, form):
 
 def item_form_page(request, form, title, scanned=False, status=200):
     return render(request, 'pantry/item_form.html', {
-        'form': form, 'title': title, 'scanned': scanned, 'catalog': catalog_names(),
+        'form': form, 'title': title, 'scanned': scanned, 'catalog': catalog_names(request.user),
     }, status=status)
 
 
@@ -130,9 +144,10 @@ def delete_account(request):
 @login_required
 def home(request):
     max_minutes, time_error = parse_time_limit(request.GET.get('time'))
+    mode = parse_mode(request.GET.get('mode'))
     context = {
         'time': request.GET.get('time', '').strip(), 'time_error': time_error, 'items': [], 'matches': [],
-        'near_misses': [], 'excluded': [], 'pantry_error': '', 'exclusion_error': '',
+        'mode': mode, 'modes': MODES, 'excluded': [], 'pantry_error': '', 'exclusion_error': '',
         'ai_enabled': ai.enabled(),
     }
     try:
@@ -143,14 +158,16 @@ def home(request):
     context['items'] = items
     context['soon_count'] = sum(item.use_soon for item in items)
     try:
-        excluded = excluded_ingredient_ids(request.user)
-        context['excluded'] = list(Ingredient.objects.filter(id__in=excluded).values_list('name', flat=True))
+        context['excluded'] = exclusion_names(request.user)
+        blocked = blocked_ingredient_ids(exclusion_terms(request.user))
     except DatabaseError:
         log.warning('exclusions read failed', exc_info=True)
         context['exclusion_error'] = EXCLUSIONS_ERROR
         return render(request, 'pantry/home.html', context)
     if not time_error:
-        context['matches'], context['near_misses'] = recommend(items, excluded, max_minutes)
+        context['matches'] = recommend(items, blocked, max_minutes, mode)
+        if mode != MODE_EXTRA and items:
+            context['extra_count'] = len(recommend(items, blocked, max_minutes, MODE_EXTRA)) - len(context['matches'])
     return render(request, 'pantry/home.html', context)
 
 
@@ -242,7 +259,7 @@ def preferences(request):
         for key, label in ConsentRecord.PURPOSES
     ]
     return render(request, 'pantry/preferences.html', {
-        'form': form, 'catalog': catalog_names(), 'consents': consents, 'ai_enabled': ai.enabled(),
+        'form': form, 'catalog': catalog_names(request.user), 'consents': consents, 'ai_enabled': ai.enabled(),
         'provider': ai.provider_label(),
     })
 
@@ -290,7 +307,9 @@ def generate_recipe(request):
         return consent_redirect(ConsentRecord.RECIPE_GENERATION, reverse('home') + '#ai')
 
     raw_time = request.POST.get('time', '').strip()
-    context = {'time': raw_time, 'recipe': None, 'error': '', 'fallback': [], 'kind': ''}
+    mode = parse_mode(request.POST.get('mode'))
+    allow_extra = mode == MODE_EXTRA
+    context = {'time': raw_time, 'mode': mode, 'recipe': None, 'error': '', 'fallback': [], 'kind': ''}
 
     def done(kind, error='', status=200, **extra):
         context.update(kind=kind, error=error, **extra)
@@ -308,33 +327,148 @@ def generate_recipe(request):
     if not items:
         return done('input', EMPTY_PANTRY, empty=True)
     try:
-        excluded = excluded_ingredient_ids(request.user)
-        excluded_names = set(Ingredient.objects.filter(id__in=excluded).values_list('name', flat=True))
+        terms = exclusion_terms(request.user)
+        excluded_names = exclusion_names(request.user)
+        blocked = blocked_ingredient_ids(terms)
     except DatabaseError:
         log.warning('exclusions read failed', exc_info=True)
         return done('input', EXCLUSIONS_ERROR, status=503)
 
-    usable = [item for item in items if item.ingredient_id not in excluded]
+    usable = [item for item in items if item.ingredient_id not in blocked]
     names = list(dict.fromkeys(item.ingredient.name for item in usable))
     soon = list(dict.fromkeys(item.ingredient.name for item in usable if item.use_soon))
-    pantry_names = {item.ingredient.name for item in items}
     if not names:
         return done('rejected', ai.RECIPE_REJECTED)
 
     # 5-6: one provider call, 30 s timeout, no automatic retry.
     try:
-        proposal = ai.request_recipe(names, max_minutes, soon)
+        proposal = ai.request_recipe(names, max_minutes, soon, allow_extra=allow_extra, excluded=excluded_names)
     except ai.AIUnavailable:
         # 6a/8b: offer controlled-source recommendations instead.
-        fallback, _ = recommend(items, excluded, max_minutes)
-        return done('unavailable', ai.RECIPE_UNAVAILABLE, fallback=fallback)
+        return done('unavailable', ai.RECIPE_UNAVAILABLE, fallback=recommend(items, blocked, max_minutes, mode))
     # 7: validate before display.
     try:
-        recipe = ai.validate_recipe(proposal, pantry_names, excluded_names, max_minutes)
+        recipe = ai.validate_recipe(proposal, names, terms, max_minutes, allow_extra=allow_extra)
     except ai.RecipeRejected as exc:
         log.info('AI recipe rejected: %s', exc)
         return done('rejected', ai.RECIPE_REJECTED)
     return done('ok', recipe=recipe, demo=ai.provider() == 'demo')
+
+
+# --- recipe chat ---------------------------------------------------------------
+
+CHEF_SESSION_KEY = 'chef'
+CHEF_MAX_MESSAGES = 20
+
+
+def chef_state(request):
+    state = request.session.get(CHEF_SESSION_KEY) or {}
+    state.setdefault('messages', [])
+    state.setdefault('ingredients', [])
+    state.setdefault('prefs', {'mode': 'have', 'source': chef.SOURCE_CREATE, 'use_pantry': True, 'time': ''})
+    return state
+
+
+def save_chef_state(request, state):
+    state['messages'] = state['messages'][-CHEF_MAX_MESSAGES:]
+    state['ingredients'] = state['ingredients'][:40]
+    request.session[CHEF_SESSION_KEY] = state
+
+
+def _setting_label(prefs):
+    parts = [dict(MODES)[prefs['mode']], dict(chef.SOURCES)[prefs['source']]]
+    if prefs.get('time'):
+        parts.append(f"≤ {prefs['time']} min")
+    if not prefs.get('use_pantry'):
+        parts.append('pantry not included')
+    return ' · '.join(parts)
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def chef_chat(request):
+    if not ai.enabled():
+        raise Http404
+    if not ConsentRecord.active_for(request.user, ConsentRecord.RECIPE_GENERATION):
+        return consent_redirect(ConsentRecord.RECIPE_GENERATION, reverse('chef'))
+    state = chef_state(request)
+    online = ai.can_search_online()
+    if request.method == 'GET':
+        prefs = dict(state['prefs'])
+        if not online:
+            prefs['source'] = chef.SOURCE_CREATE
+        form = ChefForm(initial=prefs, online=online)
+        return chef_page(request, state, form)
+
+    form = ChefForm(request.POST, online=online)
+    if not form.is_valid():
+        return chef_page(request, state, form, status=400)
+    data = form.cleaned_data
+    prefs = {'mode': data['mode'], 'source': data['source'], 'use_pantry': data['use_pantry'],
+             'time': str(data['time'] or '')}
+    state['prefs'] = prefs
+    state['messages'].append({'role': 'user', 'text': data['message'], 'meta': _setting_label(prefs)})
+
+    try:
+        items = load_pantry(request.user) if data['use_pantry'] else []
+        terms_names = exclusion_names(request.user)
+        blocked = blocked_ingredient_ids([ingredient_key(n) for n in terms_names])
+    except DatabaseError:
+        state['messages'].append({'role': 'assistant', 'text': PANTRY_LOAD_ERROR, 'error': True})
+        save_chef_state(request, state)
+        return redirect(reverse('chef') + '#latest')
+    usable = [item for item in items if item.ingredient_id not in blocked]
+    req = chef.ChefRequest(
+        message=data['message'], history=state['messages'][:-1], chat_ingredients=state['ingredients'],
+        pantry_names=list(dict.fromkeys(i.ingredient.name for i in usable)),
+        use_soon=list(dict.fromkeys(i.ingredient.name for i in usable if i.use_soon)),
+        excluded_names=terms_names, mode=data['mode'], source=data['source'], max_minutes=data['time'],
+    )
+    try:
+        reply = chef.ask(req)
+    except ai.AIUnavailable:
+        fallback = recommend(items, blocked, data['time'], data['mode']) if items else []
+        state['messages'].append({
+            'role': 'assistant', 'text': ai.RECIPE_UNAVAILABLE, 'error': True,
+            'fallback': [{'title': m.recipe.title, 'minutes': m.recipe.est_cook_minutes, 'missing': m.missing}
+                         for m in fallback[:3]],
+        })
+    else:
+        for name in reply.detected:
+            if name not in state['ingredients']:
+                state['ingredients'].append(name)
+        state['messages'].append({
+            'role': 'assistant', 'text': reply.text, 'recipes': reply.recipes, 'sources': reply.sources,
+            'demo': ai.provider() == 'demo',
+        })
+    save_chef_state(request, state)
+    return redirect(reverse('chef') + '#latest')
+
+
+def chef_page(request, state, form, status=200):
+    return render(request, 'pantry/chef.html', {
+        'form': form, 'messages_list': state['messages'], 'chat_ingredients': state['ingredients'],
+        'online': ai.can_search_online(), 'provider': ai.provider(), 'excluded': exclusion_names(request.user),
+    }, status=status)
+
+
+@login_required
+@require_POST
+def chef_clear(request):
+    state = chef_state(request)
+    state['messages'], state['ingredients'] = [], []
+    save_chef_state(request, state)
+    return redirect('chef')
+
+
+@login_required
+@require_POST
+def chef_remove_ingredient(request):
+    state = chef_state(request)
+    name = request.POST.get('name', '')
+    state['ingredients'] = [n for n in state['ingredients'] if n != name]
+    save_chef_state(request, state)
+    return redirect(reverse('chef') + '#ingredients')
 
 
 # --- AI food-item scan ---------------------------------------------------------

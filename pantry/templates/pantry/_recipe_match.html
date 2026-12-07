@@ -4,13 +4,13 @@
       <h3>{{ match.recipe.title }}</h3>
       <p class="item-meta">{{ match.recipe.est_cook_minutes }} min{% if match.recipe.effort_level %} · {{ match.recipe.get_effort_level_display }}{% endif %}{% if match.recipe.cleanup_level %} · {{ match.recipe.get_cleanup_level_display }}{% endif %}</p>
     </div>
-    {% if near %}<span class="recipe-tag muted-tag">Need 1 more</span>{% elif match.uses_soon %}<span class="recipe-tag soon-tag">Uses {{ match.uses_soon|join:", " }}</span>{% else %}<span class="recipe-tag">Pantry match</span>{% endif %}
+    {% if match.missing %}<span class="recipe-tag muted-tag">Need {{ match.missing|length }} more</span>{% elif match.uses_soon %}<span class="recipe-tag soon-tag">Uses {{ match.uses_soon|join:", " }}</span>{% else %}<span class="recipe-tag">Pantry match</span>{% endif %}
   </div>
   <p class="ingredient-line">
     {% for name in match.required %}<span{% if name in match.missing %} class="missing"{% endif %}>{{ name }}</span>{% endfor %}
     {% for name in match.optional_have %}<span class="optional">+ {{ name }}</span>{% endfor %}
   </p>
-  {% if near %}<p class="item-meta">Missing: <strong>{{ match.missing|join:", " }}</strong></p>{% endif %}
+  {% if match.missing %}<p class="item-meta">To buy: <strong>{{ match.missing|join:", " }}</strong></p>{% endif %}
   {% if match.optional_other %}<p class="item-meta">Optional extras: {{ match.optional_other|join:", " }}</p>{% endif %}
   {% if match.skipped %}<p class="item-meta">Leave out: {{ match.skipped|join:", " }} (excluded)</p>{% endif %}
   <details><summary>View preparation</summary><ol>{% for step in match.recipe.steps %}<li>{{ step }}</li>{% endfor %}</ol></details>
