@@ -77,3 +77,12 @@ These are implemented as proposed and are easy to change, but still need Product
 This configuration is for local development, not deployment: it uses a development secret, debug mode, SQLite and an unencrypted local HTTP server. Public hosting needs a production configuration, HTTPS, secure secrets and cookies, a managed database and backups, account recovery and email, abuse protection and rate limits on the AI endpoints, and a deployment and security review. Exclusions cannot guarantee allergy safety, date labels are reminders and do not show whether food is safe, and AI recipes are not reviewed by the team.
 
 The earlier standalone prototype is still available as `index.html`. Its browser-local data is separate and is not imported into an account.
+
+## Shared local demo login
+
+When you run `python manage.py migrate` with the default local development settings, PantryPal creates a regular demo account if it does not already exist. Every teammate can sign in to their own local copy with:
+
+- Username: `pantrydemo`
+- Password: `Green-Cooking-42!`
+
+The account persists between browser sessions. Each teammate's local database and pantry data are separate; this does not host or synchronize the app. The migration never resets an existing account, and it does not create the account when `DJANGO_DEBUG=0`. To restore an account that was removed from a local development database, run `python manage.py create_demo_user`. That command also leaves any existing account unchanged. The demo account uses a publicly known password and is intended only for disposable local development, never a public deployment.
