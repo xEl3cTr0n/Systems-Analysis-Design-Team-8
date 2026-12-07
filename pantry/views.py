@@ -43,7 +43,7 @@ def home(request):
 @login_required
 @require_http_methods(['GET','POST'])
 def add_item(request):
-    form = ItemForm(request.POST or None)
+    form = ItemForm(user=request.user, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
         item = form.save(commit=False)
         item.user = request.user
@@ -56,7 +56,7 @@ def add_item(request):
 @require_http_methods(['GET','POST'])
 def edit_item(request,pk):
     item = get_object_or_404(PantryItem,pk=pk,user=request.user)
-    form = ItemForm(request.POST or None,instance=item)
+    form = ItemForm(user=request.user, data=request.POST or None,instance=item)
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request,'Ingredient updated.')

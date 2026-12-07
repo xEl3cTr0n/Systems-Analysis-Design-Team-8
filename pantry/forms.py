@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from .models import PantryItem, Preference
-from .recipes import standard_label, suggest
+from .recipes import ingredient_key, standard_label, suggest
 
 
 class SignUpForm(UserCreationForm):
@@ -29,10 +29,12 @@ class ItemForm(forms.ModelForm):
             'expiration_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
         self.suggestion = None
         self.typed_name = ''
+        self.duplicate = None
         # "Use suggestion" button: swap the typed name for the suggested label.
         if self.is_bound and self.data.get('use_suggestion'):
             data = self.data.copy()
@@ -48,19 +50,37 @@ class ItemForm(forms.ModelForm):
             return label
         return value
 
+    def find_duplicate(self, name):
+        """Another pantry item of this user with the same ingredient, or None."""
+        if self.user is None:
+            return None
+        key = ingredient_key(name)
+        others = PantryItem.objects.filter(user=self.user)
+        if self.instance.pk:
+            others = others.exclude(pk=self.instance.pk)
+        return next((item for item in others if ingredient_key(item.name) == key), None)
+
     def clean(self):
         cleaned = super().clean()
         name = cleaned.get('name')
-        if not name or self.data.get('keep_as_typed'):
+        # Skip the checks when the name is missing, the user already confirmed,
+        # or an edit keeps the same name.
+        if not name or self.data.get('confirm_duplicate'):
             return cleaned
-        # Editing without changing the name should not ask again.
         if self.instance.pk and name == self.instance.name:
             return cleaned
-        match = suggest(name)
-        if match:
-            self.suggestion = match
-            self.typed_name = name
-            self.add_error('name', f'Did you mean "{match}"?')
+        if not self.data.get('keep_as_typed'):
+            match = suggest(name)
+            if match:
+                self.suggestion = match
+                self.typed_name = name
+                self.add_error('name', f'Did you mean "{match}"?')
+                return cleaned
+        existing = self.find_duplicate(name)
+        if existing:
+            self.duplicate = existing
+            self.add_error('name', f'"{existing.name}" is already in your '
+                                   f'{existing.get_location_display().lower()}. Save another anyway?')
         return cleaned
 
 
