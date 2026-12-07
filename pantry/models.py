@@ -11,6 +11,7 @@ recommendation rank, consent is-active) are computed, never stored.
 import uuid
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import models, transaction
 from django.db.models import Q
 from django.db.models.functions import Length, Trim
@@ -266,3 +267,40 @@ class ConsentRecord(models.Model):
 
 def new_request_id():
     return uuid.uuid4()
+
+
+class SavedRecipe(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    data = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-id']
+
+    @classmethod
+    @transaction.atomic
+    def remember(cls, owner, recipes):
+        if not recipes:
+            return
+        # Serialize pruning for simultaneous generations on different devices.
+        get_user_model().objects.select_for_update().get(pk=owner.pk)
+        cls.objects.bulk_create([cls(owner=owner, data=recipe) for recipe in reversed(recipes)])
+        history = cls.objects.filter(owner=owner)
+        cutoff = list(history.values_list('pk', flat=True)[4:5])
+        if cutoff:
+            history.filter(pk__lt=cutoff[0]).delete()
+
+
+class RecipeDelivery(models.Model):
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_recipes')
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='received_recipes')
+    # The sender's rolling history may be pruned. The recipient keeps this copy.
+    original_recipe_id = models.PositiveBigIntegerField()
+    data = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-id']
+        constraints = [
+            models.UniqueConstraint(fields=['original_recipe_id', 'recipient'], name='recipe_sent_once_to_recipient'),
+        ]

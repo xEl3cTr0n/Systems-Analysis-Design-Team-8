@@ -33,9 +33,13 @@ class SignUpForm(UserCreationForm):
 
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
-        if User.objects.filter(email__iexact=email).exists():
+        if email and User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('An account already uses this email.')
         return email
+
+
+class InvitedSignUpForm(SignUpForm):
+    email = forms.EmailField(required=False, label='Email (optional)')
 
 
 class ItemForm(forms.ModelForm):

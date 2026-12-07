@@ -7,6 +7,7 @@
   <h1>{{ copy.title }}</h1>
   <p>To do this, PantryPal sends {{ copy.sends }} to <strong>{{ provider }}</strong>.</p>
   <p class="muted">It never sends {{ copy.never }}. You can withdraw this permission any time in Preferences, and you can always add items and find curated recipes without AI.</p>
+  {% if purpose == 'recipe_generation' %}<p>Your five most recent recipes are saved to your account. Sending one to a teammate gives them a copy.</p>{% endif %}
   {% if active %}<p class="notice-soft">You have already allowed this.</p>{% endif %}
   <form method="post">
     {% csrf_token %}

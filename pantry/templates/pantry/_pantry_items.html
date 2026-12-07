@@ -1,0 +1,18 @@
+{% for item in items %}
+    <article class="item">
+      <div class="item-main">
+        <div class="item-icon" aria-hidden="true">{{ item.display_name|first|upper }}</div>
+        <div>
+          <h3>{{ item.display_name }}</h3>
+          <p class="item-meta">{{ item.get_storage_location_display }} · {% if item.expiration_date %}{{ item.expiration_date|date:'M j, Y' }}{% else %}No date entered{% endif %}</p>
+          <span class="date-label{% if item.use_soon %} soon{% elif item.days_left is not None and item.days_left < 0 %} passed{% endif %}">{{ item.date_label }}</span>
+        </div>
+      </div>
+      <div class="item-actions">
+        <a class="small-link" href="{% url 'edit_item' item.pk %}" aria-label="Edit {{ item.display_name }}">Edit</a>
+        <a class="small-link" href="{% url 'remove_item' item.pk %}" aria-label="Remove {{ item.display_name }}">Remove</a>
+      </div>
+    </article>
+    {% empty %}
+    <div class="empty"><strong>Your pantry is ready.</strong><p>Add an ingredient to start finding meal ideas.</p><a class="button secondary" href="{% url 'add_item' %}">Add your first ingredient</a></div>
+    {% endfor %}

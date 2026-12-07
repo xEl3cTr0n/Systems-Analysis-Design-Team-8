@@ -41,3 +41,11 @@ input[type="date"] { display: block; }
   .filter-row, .composer-input { flex-direction: column; }
   .filter-row input { flex: auto; }
 }
+
+.share-form { margin: 14px 0 4px; }
+.share-form label { display: block; margin-bottom: 4px; font-weight: 650; }
+#history, #inbox, #sent { margin-top: 28px; }
+#copy-invite { margin-top: 12px; }
+
+.share-form input { min-width: 0; }
+.recipe h3, .recipe details, .recipe .item-meta { overflow-wrap: anywhere; }

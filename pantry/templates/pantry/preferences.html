@@ -32,7 +32,11 @@
   {% endfor %}
   {% endif %}
 
-  {% if not SHARED_DEMO %}
+  <hr>
+  <h2>Team account</h2>
+  <p>Signed in as <strong>{{ user.username }}</strong>. Teammates can send recipes to this username.</p>
+  <a class="button secondary" href="{% url 'team_invite' %}">Invite a teammate</a>
+  {% if not SHARED_DEMO or user.username != 'pantrydemo' %}
   <hr>
   <p class="muted">You can also remove your account and saved pantry data.</p>
   <p><a href="{% url 'delete_account' %}">Delete my account</a></p>

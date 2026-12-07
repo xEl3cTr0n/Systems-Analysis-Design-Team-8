@@ -17,6 +17,7 @@
     <a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true">✳</span>PantryPal</a>
     {% if user.is_authenticated %}
     <div class="top-actions">
+      <a class="top-link" href="{% url 'recipe_box' %}">Recipe box</a>
       <a class="top-link" href="{% url 'preferences' %}">Preferences</a>
       <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="link-button" type="submit">Sign out</button></form>
     </div>
@@ -32,7 +33,7 @@
   <nav class="bottom-nav" aria-label="Main navigation">
     <a href="{% url 'home' %}#pantry">My pantry</a>
     <a href="{% url 'home' %}#recipes">Find a meal</a>
-    <a href="{% url 'add_item' %}">Add item</a>
+    <a href="{% url 'recipe_box' %}">Recipe box</a>
     {% if AI_ENABLED %}<a href="{% url 'chef' %}">Chat</a>{% endif %}
     <a href="{% url 'preferences' %}">Preferences</a>
   </nav>

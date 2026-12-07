@@ -6,6 +6,7 @@
   {% if kind == 'ok' %}
     <p class="eyebrow">AI-GENERATED RECIPE{% if demo %} · DEMO PROVIDER{% endif %}</p>
     <h1>{{ recipe.title }}</h1>
+    <a href="{% url 'recipe_box' %}">View or share in recipe box</a>
     <p class="item-meta">{{ recipe.est_cook_minutes }} min{% if recipe.effort_level %} · {{ recipe.effort_level|capfirst }} effort{% endif %}{% if recipe.cleanup_level %} · {{ recipe.cleanup_level|capfirst }} cleanup{% endif %}</p>
     <span class="recipe-tag ai-tag">AI-generated · {% if mode == 'extra' %}checked against your exclusions{% else %}checked against your pantry{% endif %}</span>
     <h2 class="subhead">Ingredients</h2>

@@ -43,7 +43,7 @@
         <p class="item-meta">Curated recipes you can make instead:</p>
         <ul class="fallback">{% for f in m.fallback %}<li><a href="{% url 'home' %}#recipes">{{ f.title }}</a> · {{ f.minutes }} min{% if f.missing %} · to buy: {{ f.missing|join:", " }}{% endif %}</li>{% endfor %}</ul>
         {% endif %}
-        {% if m.recipes %}<span class="bubble-meta">{% if m.demo %}Demo provider. {% endif %}AI recipes are not reviewed by the team. Cook food through and check labels for allergens.</span>{% endif %}
+        {% if m.recipes %}<a href="{% url 'recipe_box' %}">Open recipe box to share</a><span class="bubble-meta">{% if m.demo %}Demo provider. {% endif %}AI recipes are not reviewed by the team. Cook food through and check labels for allergens.</span>{% endif %}
       {% endif %}
     </div>
     {% empty %}

@@ -33,6 +33,8 @@ Run the automated checks with `python manage.py test`.
 
 - **Accounts.** Sign up, sign in and out, and delete the account along with its pantry, exclusions and consent records.
 - **Pantry (PANTRY_ITEM).** Add, edit and confirm removal of items, with a fridge, freezer or pantry location and an optional date. Each name is linked to a shared **ingredient catalog** (INGREDIENT). Matching is case-insensitive and whitespace-insensitive, and singular/plural forms such as "egg"/"eggs", "tomato"/"tomatoes" or "berry"/"berries" are linked. The add form suggests catalog names as you type, and a likely typo ("spinch") asks *Did you mean "spinach"?* with **Use "spinach"** and **Keep "spinch"** buttons. Suggestions only ever come from the curated catalog and your own items, never from names other students typed.
+- **Pantry updates across devices.** While the pantry is open, it checks for changes every five seconds and refreshes counts, ingredients and curated matches for the signed-in account.
+- **Recipe box.** Each account keeps its five latest validated recipes from the generator and recipe assistant. Send a recipe by username. Inbox and Sent keep a copy when it leaves the sender’s history. The sharing form only sends recipes.
 - **Duplicate warning.** When adding or renaming an ingredient you already have, choose **Save another entry** to keep both. Each entry keeps its own location and date.
 - **Safe repeat on Confirm (SD-02).** Opening an add or confirm screen issues one request ID. A double tap, or a retry after a lost response, returns the already-saved item instead of creating a second one, enforced by `UNIQUE (user_id, request_id)`. If a save fails, the form stays on screen with "Could not save item. Try again." and no success message.
 - **Date reminders.** "Use soon" (today through three days ahead), "Entered date has passed" and "No date entered" are computed on each request, not stored.
@@ -100,7 +102,6 @@ These are implemented as proposed and are easy to change, but still need Product
 - The ingredient filter limits (up to three missing items for curated recipes, five extras for AI recipes) and the staples assumed in "Only what I have" mode.
 - Whether recipes found online may be shown when the source site's terms limit reuse. Today the title, the steps as Gemini summarizes them, and a link are shown.
 - No "no duplicate entries" rule. Two cartons of eggs with the same date are allowed. Add `UNIQUE (user_id, ingredient_id, expiration_date)` if the team decides otherwise.
-- AI recipes and chat history are not stored in the database (the chat lives in the signed-in session and is cleared by "New chat" or signing out). A validated AI recipe could be saved as a `RECIPE` row with `source_type='ai'`.
 - Consent retention, image format and size limits, and what Google Analytics collects.
 
 ## Not yet ready for public use
@@ -124,5 +125,8 @@ Deploy the Django project with a dedicated Neon Postgres database. The productio
 environment requires DATABASE_URL, DJANGO_SECRET_KEY and PANTRYPAL_DEMO_PASSWORD.
 For Gemini, set PANTRYPAL_AI_PROVIDER to gemini and store GEMINI_API_KEY as a
 sensitive production variable. The build applies migrations and creates the
-ordinary pantrydemo user once. Sign-ups and account deletion are disabled in
-the shared demo. All testers using this login share its pantry and preferences.
+ordinary pantrydemo user once. Testers using this login share its pantry and preferences.
+In Preferences, choose **Invite a teammate** to get a seven-day sign-up link.
+Each invited teammate chooses their own username and password. An email is optional.
+Personal accounts have separate pantries, permissions and recipe boxes. Teammates can
+delete their own accounts. The original shared demo account is protected from deletion.

@@ -1,4 +1,5 @@
 {% extends 'pantry/base.html' %}
+{% load static %}
 {% block content %}
 <div class="intro">
   <div>
@@ -15,36 +16,14 @@
 {% if pantry_error %}
 <section class="card panel"><p class="errors" role="alert">{{ pantry_error }}</p><a class="button secondary" href="{% url 'home' %}">Try again</a></section>
 {% else %}
-<div class="stats" aria-label="Pantry summary">
-  <div class="stat"><span>Pantry items</span><strong>{{ items|length }}</strong></div>
-  <div class="stat"><span>Use soon</span><strong>{{ soon_count }}</strong></div>
-  <div class="stat"><span>Meal matches</span><strong>{{ matches|length }}</strong></div>
-</div>
-
+<div id="pantry_stats" data-version="{{ pantry_version }}" data-owner="{{ user.pk }}">{% include 'pantry/_pantry_stats.html' %}</div>
 <div class="columns">
   <section class="card panel" id="pantry">
     <div class="panel-heading">
       <div><p class="eyebrow">YOUR INGREDIENTS</p><h2>My pantry</h2><p class="muted">Your saved ingredients, all in one place.</p></div>
       <a class="button secondary compact" href="{% url 'add_item' %}">＋ Add</a>
     </div>
-    {% for item in items %}
-    <article class="item">
-      <div class="item-main">
-        <div class="item-icon" aria-hidden="true">{{ item.display_name|first|upper }}</div>
-        <div>
-          <h3>{{ item.display_name }}</h3>
-          <p class="item-meta">{{ item.get_storage_location_display }} · {% if item.expiration_date %}{{ item.expiration_date|date:'M j, Y' }}{% else %}No date entered{% endif %}</p>
-          <span class="date-label{% if item.use_soon %} soon{% elif item.days_left is not None and item.days_left < 0 %} passed{% endif %}">{{ item.date_label }}</span>
-        </div>
-      </div>
-      <div class="item-actions">
-        <a class="small-link" href="{% url 'edit_item' item.pk %}" aria-label="Edit {{ item.display_name }}">Edit</a>
-        <a class="small-link" href="{% url 'remove_item' item.pk %}" aria-label="Remove {{ item.display_name }}">Remove</a>
-      </div>
-    </article>
-    {% empty %}
-    <div class="empty"><strong>Your pantry is ready.</strong><p>Add an ingredient to start finding meal ideas.</p><a class="button secondary" href="{% url 'add_item' %}">Add your first ingredient</a></div>
-    {% endfor %}
+<div id="pantry_items">{% include 'pantry/_pantry_items.html' %}</div>
   </section>
 
   <div class="stack">
@@ -62,22 +41,7 @@
         </div>
         {% if time_error %}<p class="errors" role="alert">{{ time_error }}</p>{% endif %}
       </form>
-      <div class="preference-note">
-        <span>Leaving out: <strong>{{ excluded|join:", "|default:'Nothing yet' }}</strong></span>
-        <a href="{% url 'preferences' %}">Edit</a>
-      </div>
-      {% if exclusion_error %}<p class="errors" role="alert">{{ exclusion_error }}</p>{% endif %}
-      {% for match in matches %}
-        {% include 'pantry/_recipe_match.html' %}
-      {% empty %}
-      <div class="empty">
-        <strong>{% if exclusion_error %}Recipes are paused.{% elif time_error %}Check your time filter.{% elif not items %}Let's fill your pantry first.{% else %}No matches yet.{% endif %}</strong>
-        <p>{% if not items %}Add ingredients to find sample meals.{% elif mode == 'have' %}Try allowing extra ingredients, adding ingredients, or changing your filters.{% else %}Try adding ingredients or changing your filters.{% endif %}</p>
-      </div>
-      {% endfor %}
-      {% if extra_count > 0 %}
-      <p class="hint"><a href="?mode=extra{% if time and not time_error %}&amp;time={{ time|urlencode }}{% endif %}#recipes">{{ extra_count }} more idea{{ extra_count|pluralize }} if you're happy to buy an ingredient or two →</a></p>
-      {% endif %}
+<div id="pantry_matches">{% include 'pantry/_pantry_matches.html' %}</div>
     </section>
 
     {% if ai_enabled %}
@@ -104,3 +68,5 @@
 <p class="footnote">Date labels are reminders, not food-safety assessments. Ingredient exclusions match catalog names and cannot guarantee allergy safety. AI-generated recipes are not reviewed by the team.</p>
 {% include 'pantry/_generating.html' %}
 {% endblock %}
+
+{% block scripts %}<script defer src="{% static 'pantry/live-pantry.js' %}"></script>{% endblock %}

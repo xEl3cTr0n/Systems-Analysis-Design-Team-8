@@ -1,22 +1,28 @@
+import hashlib
+import json
 import logging
 import uuid
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
+from django.core import signing
 from django.db import DatabaseError, IntegrityError, transaction
-from django.http import Http404
+from django.http import Http404, HttpResponse, JsonResponse
+from django.template.loader import render_to_string
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 
 from . import ai, chef
-from .forms import ChefForm, ExclusionForm, ItemForm, ScanForm, SignUpForm, parse_time_limit
+from .forms import ChefForm, ExclusionForm, InvitedSignUpForm, ItemForm, ScanForm, SignUpForm, parse_time_limit
 from .matching import ingredient_key
-from .models import ConsentRecord, Ingredient, IngredientExclusion, PantryItem
+from .models import ConsentRecord, Ingredient, IngredientExclusion, PantryItem, RecipeDelivery, SavedRecipe
 from .recipes import MODE_EXTRA, MODES, blocked_ingredient_ids, exclusion_terms, parse_mode, recommend
 
 log = logging.getLogger('pantry')
@@ -110,12 +116,16 @@ def item_form_page(request, form, title, scanned=False, status=200):
 # --- accounts ------------------------------------------------------------------
 
 @require_http_methods(['GET', 'POST'])
-def signup(request):
+def signup(request, invitation=None):
     if settings.SHARED_DEMO:
-        return redirect('login')
+        try:
+            signing.TimestampSigner(salt='pantry.team-invite').unsign(invitation or '', max_age=7 * 86400)
+        except signing.BadSignature:
+            return render(request, 'pantry/invite_required.html', status=403)
     if request.user.is_authenticated:
         return redirect('home')
-    form = SignUpForm(request.POST or None)
+    form_type = InvitedSignUpForm if settings.SHARED_DEMO else SignUpForm
+    form = form_type(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         try:
             user = form.save()
@@ -130,7 +140,7 @@ def signup(request):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def delete_account(request):
-    if settings.SHARED_DEMO:
+    if settings.SHARED_DEMO and request.user.username == 'pantrydemo':
         raise Http404
     error = ''
     if request.method == 'POST':
@@ -145,6 +155,7 @@ def delete_account(request):
 
 # --- pantry --------------------------------------------------------------------
 
+@never_cache
 @login_required
 def home(request):
     max_minutes, time_error = parse_time_limit(request.GET.get('time'))
@@ -163,7 +174,14 @@ def home(request):
     context['soon_count'] = sum(item.use_soon for item in items)
     try:
         context['excluded'] = exclusion_names(request.user)
-        blocked = blocked_ingredient_ids(exclusion_terms(request.user))
+        state = [request.user.pk, str(timezone.localdate()), context['excluded'], [
+            (i.pk, i.ingredient_id, i.display_name, i.storage_location, str(i.expiration_date)) for i in items
+        ]]
+        version = hashlib.sha256(json.dumps(state).encode()).hexdigest()
+        context['pantry_version'] = version
+        if request.headers.get('X-Pantry-Version') == version:
+            return HttpResponse(status=204)
+        blocked = blocked_ingredient_ids([ingredient_key(n) for n in context['excluded']])
     except DatabaseError:
         log.warning('exclusions read failed', exc_info=True)
         context['exclusion_error'] = EXCLUSIONS_ERROR
@@ -172,6 +190,10 @@ def home(request):
         context['matches'] = recommend(items, blocked, max_minutes, mode)
         if mode != MODE_EXTRA and items:
             context['extra_count'] = len(recommend(items, blocked, max_minutes, MODE_EXTRA)) - len(context['matches'])
+    if 'X-Pantry-Version' in request.headers:
+        fragments = {part: render_to_string(f'pantry/_{part}.html', context)
+                     for part in ('pantry_stats', 'pantry_items', 'pantry_matches')}
+        return JsonResponse({'version': version, 'owner': request.user.pk, 'fragments': fragments})
     return render(request, 'pantry/home.html', context)
 
 
@@ -356,6 +378,7 @@ def generate_recipe(request):
     except ai.RecipeRejected as exc:
         log.info('AI recipe rejected: %s', exc)
         return done('rejected', ai.RECIPE_REJECTED)
+    SavedRecipe.remember(request.user, [recipe])
     return done('ok', recipe=recipe, demo=ai.provider() == 'demo')
 
 
@@ -440,6 +463,7 @@ def chef_chat(request):
                          for m in fallback[:3]],
         })
     else:
+        SavedRecipe.remember(request.user, reply.recipes)
         for name in reply.detected:
             if name not in state['ingredients']:
                 state['ingredients'].append(name)
@@ -506,4 +530,41 @@ def scan_item(request):
     return render(request, 'pantry/scan.html', {
         'form': form, 'error': error, 'demo': ai.provider() == 'demo',
         'max_mb': f"{settings.PANTRYPAL_SCAN_MAX_BYTES / 1_000_000:.1f}",
+    })
+
+
+@login_required
+def recipe_box(request):
+    return render(request, 'pantry/recipe_box.html', {
+        'teammates': get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk)
+                        .order_by('username').values_list('username', flat=True) if settings.SHARED_DEMO else [],
+        'history': SavedRecipe.objects.filter(owner=request.user),
+        'inbox': request.user.received_recipes.select_related('sender'),
+        'sent': request.user.sent_recipes.select_related('recipient'),
+    })
+
+
+@login_required
+@require_POST
+def share_recipe(request, pk):
+    recipe = get_object_or_404(SavedRecipe, pk=pk, owner=request.user)
+    name = request.POST.get('recipient', '').strip()
+    recipient = get_user_model().objects.filter(username=name, is_active=True).exclude(pk=request.user.pk).first()
+    if recipient is None:
+        messages.error(request, 'Enter the exact username of another PantryPal user.')
+    else:
+        _, created = RecipeDelivery.objects.get_or_create(
+            original_recipe_id=recipe.pk, recipient=recipient,
+            defaults={'sender': request.user, 'data': recipe.data},
+        )
+        messages.success(request, f'Recipe sent to {name}.' if created else f'{name} already has this recipe.')
+    return redirect('recipe_box')
+
+
+@login_required
+def team_invite(request):
+    signer = signing.TimestampSigner(salt='pantry.team-invite')
+    token = signer.sign(str(request.user.pk))
+    return render(request, 'pantry/team_invite.html', {
+        'invite_url': request.build_absolute_uri(reverse('team_signup', args=[token])),
     })

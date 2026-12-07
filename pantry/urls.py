@@ -6,6 +6,10 @@ from . import views
 urlpatterns = [
     path('', views.home, name='home'),
     path('signup/', views.signup, name='signup'),
+    path('join/<str:invitation>/', views.signup, name='team_signup'),
+    path('team/invite/', views.team_invite, name='team_invite'),
+    path('recipe-box/', views.recipe_box, name='recipe_box'),
+    path('recipe-box/<int:pk>/share/', views.share_recipe, name='share_recipe'),
     path('login/', auth_views.LoginView.as_view(template_name='pantry/login.html'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('items/add/', views.add_item, name='add_item'),
