@@ -108,8 +108,12 @@ def save_confirmed_item(user, form):
 
 
 def item_form_page(request, form, title, scanned=False, status=200):
+    names = catalog_names(request.user)
+    # Personal names remain limited to catalog_names' existing account scope.
+    categories = dict(Ingredient.curated().filter(name__in=names).values_list('name', 'category'))
+    entries = [{'name': name, 'category': categories.get(name, '')} for name in names]
     return render(request, 'pantry/item_form.html', {
-        'form': form, 'title': title, 'scanned': scanned, 'catalog': catalog_names(request.user),
+        'form': form, 'title': title, 'scanned': scanned, 'catalog': names, 'catalog_entries': entries,
     }, status=status)
 
 

@@ -67,6 +67,11 @@ class TypoSuggestionTests(TestCase):
     def test_other_users_items_are_not_offered_as_suggestions(self):
         other = User.objects.create_user(username='other', password='another-passphrase-283')
         PantryItem.objects.create(user=other, display_name='Prescription pills', ingredient=Ingredient.resolve('prescription pills'))
+        self.item('homemade granola')
         r = self.client.get(reverse('add_item'))
         self.assertNotContains(r, 'prescription pills')
         self.assertContains(r, '<option value="spinach">')
+        categories = {entry['name']: entry['category'] for entry in r.context['catalog_entries']}
+        self.assertEqual(categories['spinach'], 'produce')
+        self.assertEqual(categories['homemade granola'], '')
+        self.assertNotIn('prescription pills', categories)

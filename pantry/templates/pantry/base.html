@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f8f2">
+  <meta name="theme-color" content="#faf7ef">
   <title>{% block title %}PantryPal{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'pantry/app.css' %}">
   {% if GA_MEASUREMENT_ID %}
@@ -13,31 +13,26 @@
   {% endif %}
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="top">
     <a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true">✳</span>PantryPal</a>
     {% if user.is_authenticated %}
-    <div class="top-actions">
-      <a class="top-link" href="{% url 'recipe_box' %}">Recipe box</a>
-      <a class="top-link" href="{% url 'preferences' %}">Preferences</a>
-      <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="link-button" type="submit">Sign out</button></form>
-    </div>
-    {% else %}
-    <a class="top-link" href="{% url 'login' %}">Sign in</a>
+    <nav class="primary-nav" aria-label="Main navigation">
+      <a href="{% url 'home' %}#pantry" data-kitchen-nav="pantry">Pantry</a>
+      <a href="{% url 'home' %}#recipes" data-kitchen-nav="recipes">Recipes</a>
+      <a href="{% url 'recipe_box' %}"{% if request.resolver_match.url_name == 'recipe_box' %} aria-current="page"{% endif %}>Recipe box</a>
+      {% if AI_ENABLED %}<a href="{% url 'chef' %}"{% if request.resolver_match.url_name == 'chef' %} aria-current="page"{% endif %}>Chat</a>{% endif %}
+      <a href="{% url 'preferences' %}"{% if request.resolver_match.url_name == 'preferences' %} aria-current="page"{% endif %}>Preferences</a>
+    </nav>
+    <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="link-button" type="submit">Sign out</button></form>
+    {% elif request.resolver_match.url_name != 'login' %}
+    <a class="link-button" href="{% url 'login' %}">Sign in</a>
     {% endif %}
   </header>
-  <main class="shell">
-    {% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+  <main class="shell" id="main-content" tabindex="-1">
+    {% for message in messages %}<div class="notice{% if message.tags == 'error' %} notice-error{% endif %}" role="status">{{ message }}</div>{% endfor %}
     {% block content %}{% endblock %}
   </main>
-  {% if user.is_authenticated %}
-  <nav class="bottom-nav" aria-label="Main navigation">
-    <a href="{% url 'home' %}#pantry">My pantry</a>
-    <a href="{% url 'home' %}#recipes">Find a meal</a>
-    <a href="{% url 'recipe_box' %}">Recipe box</a>
-    {% if AI_ENABLED %}<a href="{% url 'chef' %}">Chat</a>{% endif %}
-    <a href="{% url 'preferences' %}">Preferences</a>
-  </nav>
-  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

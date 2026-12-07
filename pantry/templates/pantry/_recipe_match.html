@@ -1,25 +1,36 @@
-<article class="recipe">
-  <div class="recipe-header">
-    <div>
-      <h3>{{ match.recipe.title }}</h3>
-      <p class="item-meta">{{ match.recipe.est_cook_minutes }} min{% if match.recipe.effort_level %} · {{ match.recipe.get_effort_level_display }}{% endif %}{% if match.recipe.cleanup_level %} · {{ match.recipe.get_cleanup_level_display }}{% endif %}</p>
-    </div>
-    {% if match.missing %}<span class="recipe-tag muted-tag">Need {{ match.missing|length }} more</span>{% elif match.uses_soon %}<span class="recipe-tag soon-tag">Uses {{ match.uses_soon|join:", " }}</span>{% else %}<span class="recipe-tag">Pantry match</span>{% endif %}
+<article class="recipe recipe-match">
+  <div class="recipe-meta">
+    <span class="recipe-time">{{ match.recipe.est_cook_minutes }} min</span>
+    {% if match.missing %}<span class="recipe-tag muted-tag">Need {{ match.missing|length }} more</span>
+    {% elif match.uses_soon %}<span class="recipe-tag soon-tag">Uses {{ match.uses_soon|join:", " }}</span>
+    {% else %}<span class="recipe-tag">Pantry match</span>{% endif %}
   </div>
+  <h3>{{ match.recipe.title }}</h3>
+  {% if match.recipe.effort_level or match.recipe.cleanup_level %}
+  <p class="item-meta">{{ match.recipe.get_effort_level_display }}{% if match.recipe.effort_level and match.recipe.cleanup_level %} · {% endif %}{{ match.recipe.get_cleanup_level_display }}</p>
+  {% endif %}
   <p class="ingredient-line">
     {% for name in match.required %}<span{% if name in match.missing %} class="missing"{% endif %}>{{ name }}</span>{% endfor %}
-    {% for name in match.optional_have %}<span class="optional">+ {{ name }}</span>{% endfor %}
+    {% for name in match.optional_have %}<span class="optional">Optional {{ name }}</span>{% endfor %}
   </p>
   {% if match.missing %}<p class="item-meta">To buy: <strong>{{ match.missing|join:", " }}</strong></p>{% endif %}
-  {% if match.optional_other %}<p class="item-meta">Optional extras: {{ match.optional_other|join:", " }}</p>{% endif %}
-  {% if match.skipped %}<p class="item-meta">Leave out: {{ match.skipped|join:", " }} (excluded)</p>{% endif %}
-  <details><summary>How are we cooking?</summary>
+  {% if match.optional_other %}<p class="item-meta">Optional extras · {{ match.optional_other|join:", " }}</p>{% endif %}
+  {% if match.skipped %}<p class="item-meta">Excluded · {{ match.skipped|join:", " }}</p>{% endif %}
+  <details class="cook-guide" data-recipe-id="{{ match.recipe.pk }}">
+    <summary>Cooking instructions</summary>
+    {% if match.cooking %}
     <div class="cooking-cue">
-      <div class="cook-visual {{ match.cooking.visual }}" role="img" aria-label="Animated illustration of a pan with a {{ match.cooking.utensil|lower }} {{ match.cooking.action|lower }}">
-        <span class="cook-pan"><span class="cook-food"></span></span><span class="cook-utensil" aria-hidden="true">🥄</span><span class="cook-motion" aria-hidden="true">↻</span>
+      <div class="cook-visual {{ match.cooking.visual }}" aria-hidden="true">
+        <span class="cook-pan"><span class="cook-food"></span></span>
+        <span class="cook-utensil">🥄</span><span class="cook-motion">↻</span>
       </div>
-      <div><p class="cook-action">{{ match.cooking.action }}</p><p class="cook-detail"><strong>Use:</strong> {{ match.cooking.utensil }}</p><p class="cook-detail">{{ match.cooking.cue }}</p></div>
+      <div>
+        <p class="cook-action">{{ match.cooking.action }}</p>
+        <p class="cook-detail"><strong>Utensil</strong> · {{ match.cooking.utensil }}</p>
+        <p class="cook-detail">{{ match.cooking.cue }}</p>
+      </div>
     </div>
-    <ol>{% for step in match.recipe.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    {% endif %}
+    {% include 'pantry/_cooking_steps.html' with steps=match.recipe.steps only %}
   </details>
 </article>

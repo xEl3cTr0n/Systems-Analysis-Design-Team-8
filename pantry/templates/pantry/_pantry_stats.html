@@ -1,5 +1,5 @@
 <div class="stats" aria-label="Pantry summary">
-  <div class="stat"><span>Pantry items</span><strong>{{ items|length }}</strong></div>
-  <div class="stat"><span>Use soon</span><strong>{{ soon_count }}</strong></div>
-  <div class="stat"><span>Meal matches</span><strong>{{ matches|length }}</strong></div>
+  <div class="stat"><strong>{{ items|length }}</strong><span>Pantry item{{ items|length|pluralize }}</span></div>
+  <div class="stat stat-soon"><strong>{{ soon_count }}</strong><span>Use soon</span></div>
+  <div class="stat stat-meals"><strong>{{ matches|length }}</strong><span>Meal match{{ matches|length|pluralize:'es' }}</span></div>
 </div>

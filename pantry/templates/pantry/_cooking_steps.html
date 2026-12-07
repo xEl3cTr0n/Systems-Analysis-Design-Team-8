@@ -1,0 +1,11 @@
+<ol class="cooking-steps" role="list">
+  {% for step in steps %}
+  <li>
+    <span class="step-index" aria-hidden="true">{{ forloop.counter }}</span>
+    <div class="step-content">
+      <p>{{ step }}</p>
+      <label class="step-check"><input type="checkbox"> Mark step {{ forloop.counter }} done</label>
+    </div>
+  </li>
+  {% endfor %}
+</ol>

@@ -23,7 +23,8 @@
         return;
       }
       for (const [id, markup] of Object.entries(state.fragments)) {
-        document.getElementById(id).innerHTML = markup;
+        const region = document.getElementById(id);
+        if (region) updateRegion(region, markup);
       }
       version = state.version;
     } catch {
@@ -32,6 +33,42 @@
       busy = false;
     }
   }
+  function updateRegion(region, markup) {
+    const active = document.activeElement;
+    const hadFocus = region.contains(active);
+    const activeLink = hadFocus ? active.closest('a')?.getAttribute('href') : null;
+    const updated = document.createElement('template');
+    updated.innerHTML = markup;
+
+    // Carry progress forward only when the server still returns this recipe
+    // with the same instructions.
+    const guides = new Map(Array.from(region.querySelectorAll('[data-recipe-id]'),
+      guide => [guide.dataset.recipeId, guide]));
+    let nextFocus;
+    for (const guide of updated.content.querySelectorAll('[data-recipe-id]')) {
+      const current = guides.get(guide.dataset.recipeId);
+      if (!current) continue;
+      const oldSteps = Array.from(current.querySelectorAll('.step-content'));
+      const newSteps = Array.from(guide.querySelectorAll('.step-content'));
+      if (oldSteps.length !== newSteps.length ||
+          oldSteps.some((step, index) => step.textContent !== newSteps[index].textContent)) continue;
+      guide.open = current.open;
+      if (active === current.querySelector('summary')) nextFocus = guide.querySelector('summary');
+      for (const [index, step] of oldSteps.entries()) {
+        const oldCheck = step.querySelector('input');
+        const newCheck = newSteps[index].querySelector('input');
+        newCheck.checked = oldCheck.checked;
+        if (active === oldCheck) nextFocus = newCheck;
+      }
+    }
+    region.replaceChildren(updated.content);
+    if (hadFocus) {
+      nextFocus ||= Array.from(region.querySelectorAll('a'))
+        .find(link => activeLink && link.getAttribute('href') === activeLink);
+      (nextFocus || region.closest('section')?.querySelector('h2'))?.focus({preventScroll: true});
+    }
+  }
+
   setInterval(update, 5000);
   document.addEventListener('visibilitychange', update);
   window.addEventListener('pageshow', update);
