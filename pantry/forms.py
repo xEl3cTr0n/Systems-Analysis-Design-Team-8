@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from .models import PantryItem, Preference
-from .recipes import standard_label
+from .recipes import standard_label, suggest
 
 
 class SignUpForm(UserCreationForm):
@@ -29,6 +29,16 @@ class ItemForm(forms.ModelForm):
             'expiration_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.suggestion = None
+        self.typed_name = ''
+        # "Use suggestion" button: swap the typed name for the suggested label.
+        if self.is_bound and self.data.get('use_suggestion'):
+            data = self.data.copy()
+            data['name'] = self.data['use_suggestion']
+            self.data = data
+
     def clean_name(self):
         value = ' '.join(self.cleaned_data['name'].split())
         if not value:
@@ -37,6 +47,21 @@ class ItemForm(forms.ModelForm):
         if label and value.casefold() != label:
             return label
         return value
+
+    def clean(self):
+        cleaned = super().clean()
+        name = cleaned.get('name')
+        if not name or self.data.get('keep_as_typed'):
+            return cleaned
+        # Editing without changing the name should not ask again.
+        if self.instance.pk and name == self.instance.name:
+            return cleaned
+        match = suggest(name)
+        if match:
+            self.suggestion = match
+            self.typed_name = name
+            self.add_error('name', f'Did you mean "{match}"?')
+        return cleaned
 
 
 class PreferenceForm(forms.ModelForm):
