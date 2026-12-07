@@ -49,7 +49,7 @@ class TimeFilterBoundaryTests(TestCase):
                 self.assertEqual(self.get_home(value).context['time_error'], '')
 
     def test_invalid_values_show_error_and_no_recipes(self):
-        for value in ['0', '00', '-1', '1.5', 'abc', '15 min', '１５', '121']:
+        for value in ['0', '00', '-1', '1.5', 'abc', '15 min', '１５', '121', '9' * 4500]:
             with self.subTest(value=value):
                 r = self.get_home(value)
                 self.assertContains(r, TIME_ERROR)

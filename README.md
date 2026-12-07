@@ -4,7 +4,9 @@ A mobile-friendly, server-backed app for Systems Analysis and Design Team 8. Stu
 
 ## Run locally
 
-Requires Python 3.10 or newer and pip. From this folder:
+Requires Python 3.11 or newer and pip. Run these commands in the repository folder.
+
+### macOS and Linux
 
 ```sh
 python3 -m venv .venv
@@ -12,6 +14,15 @@ source .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py runserver
+```
+
+### Windows PowerShell
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py runserver
 ```
 
 Open http://127.0.0.1:8000/ and create an account. `migrate` also loads the curated recipe catalog. The `db.sqlite3` file stores local accounts and pantry data and is ignored by Git. If you already have a `db.sqlite3` from the first prototype, `migrate` upgrades it in place: items are linked to catalog ingredients and saved exclusions are kept.
@@ -22,10 +33,11 @@ Run the automated checks with `python manage.py test`.
 
 - **Accounts.** Sign up, sign in and out, and delete the account along with its pantry, exclusions and consent records.
 - **Pantry (PANTRY_ITEM).** Add, edit and confirm removal of items, with a fridge, freezer or pantry location and an optional date. Each name is linked to a shared **ingredient catalog** (INGREDIENT). Matching is case-insensitive and whitespace-insensitive, and singular/plural forms such as "egg"/"eggs", "tomato"/"tomatoes" or "berry"/"berries" are linked. The add form suggests catalog names as you type, and a likely typo ("spinch") asks *Did you mean "spinach"?* with **Use "spinach"** and **Keep "spinch"** buttons. Suggestions only ever come from the curated catalog and your own items, never from names other students typed.
+- **Duplicate warning.** When adding or renaming an ingredient you already have, choose **Save another entry** to keep both. Each entry keeps its own location and date.
 - **Safe repeat on Confirm (SD-02).** Opening an add or confirm screen issues one request ID. A double tap, or a retry after a lost response, returns the already-saved item instead of creating a second one, enforced by `UNIQUE (user_id, request_id)`. If a save fails, the form stays on screen with "Could not save item. Try again." and no success message.
 - **Date reminders.** "Use soon" (today through three days ahead), "Entered date has passed" and "No date entered" are computed on each request, not stored.
 - **Ingredient filter: "Only what I have" vs "Allow extra ingredients".** Every recipe surface (curated matches, the AI recipe and the recipe chat) has this switch.
-  - *Only what I have:* curated recipes need every required ingredient in your pantry (up to five shown). AI recipes may use only your ingredients plus basic staples (water, salt, pepper, cooking oil); anything else is rejected before display.
+  - *Only what I have:* curated recipes need every required ingredient in your pantry (up to five shown). One-off AI recipes use your pantry ingredients. Recipe chat also allows basic staples (water, salt, pepper and cooking oil).
   - *Allow extra ingredients:* curated recipes may need up to three more items, sorted by fewest missing, with a "Need N more" tag and a "To buy:" line. AI recipes may add up to five extras, which are highlighted.
 - **Curated recipes (RECIPE / RECIPE_INGREDIENT).** No required ingredient may be excluded, and the recipe must fit the optional 1–120 minute limit. Optional ingredients are shown as extras. Matches that use "use soon" items rank first.
 - **Exclusions (INGREDIENT_EXCLUSION).** Stored as one row per catalog ingredient. An exclusion matches whole words and plurals, so excluding "nut" blocks "nuts" but not "nutmeg", and excluding "pepper" also blocks "bell peppers".
@@ -35,9 +47,9 @@ Run the automated checks with `python manage.py test`.
   - The ingredient filter above, "Include my saved pantry", and a time limit.
 
   Every recipe, created or found online, goes through the same validation as SD-01 (exclusions, the ingredient filter, time limit, required fields) before it is shown. Recipes that fail are dropped with a note. If the provider is unavailable, the chat shows D3's error message and curated matches instead. Only ingredient names, exclusion names, the time limit and the last few chat messages are sent.
-- **AI recipe generation (SD-01).** Requires consent first. Only the names of usable pantry ingredients and the time limit are sent. The call has a 30-second timeout, no automatic retries, and a Generating… screen with Cancel. Every reply is validated (title, time, ingredients, instructions, pantry-only, no exclusions, within the limit) before it is shown with an AI label. Failures show D3's messages, and an unavailable provider falls back to curated recommendations.
+- **AI recipe generation (SD-01).** Requires consent first. The request includes usable ingredient names, use-soon priorities, excluded ingredient names and cooking filters. The call has a 30-second timeout, no automatic retries, and a Generating… screen with Cancel. Every reply is validated (title, time, ingredients, instructions, pantry-only, no exclusions, within the limit) before it is shown with an AI label. Failures show D3's messages, and an unavailable provider falls back to curated recommendations.
 - **AI food-photo scan.** Requires consent first. One JPEG/PNG/GIF/WebP photo of up to 3.5 MB is sent and is not stored. The suggestion opens the editable confirm screen, and nothing is saved until you confirm.
-- **Consent (CONSENT_RECORD).** Grant and withdraw per purpose in Preferences. Withdrawing sets `withdrawn_at` and re-granting adds a new row, so the history is kept.
+- **Consent (CONSENT_RECORD).** Grant and withdraw per purpose in Preferences. Switching providers requires permission for the selected provider. Older permissions without a recorded provider require a fresh confirmation. Withdrawing sets `withdrawn_at` and re-granting adds a new row, so the history is kept.
 - **Inventory reads** wait up to 5 s and retry once. If the read still fails, the page shows "We couldn't load your pantry. Try again."
 - **Logging.** Provider status codes, timeouts, rejections and database errors are logged to the console (`pantry` logger).
 
@@ -46,17 +58,18 @@ Run the automated checks with `python manage.py test`.
 Set `PANTRYPAL_AI_PROVIDER` before starting the server. To use Gemini:
 
 ```sh
-export GEMINI_API_KEY=your-key-here
+export PANTRYPAL_AI_PROVIDER=gemini
+# Set GEMINI_API_KEY privately in the server environment.
 python manage.py runserver
 ```
 
 
 | Value | What happens |
 |---|---|
-| `gemini` (default when `GEMINI_API_KEY` or `GOOGLE_API_KEY` is set) | Uses Google Gemini (`gemini-3.8-flash` by default; override with `GEMINI_MODEL`) through the official `google-genai` SDK. Created recipes, chat replies and photo scans use JSON output with a response schema. "Find recipes online" turns on the Google Search tool instead (Gemini does not combine it with a schema here, so the JSON is read from the reply text) and links each recipe to the page it came from. Get a key at https://aistudio.google.com/apikey. |
-| `demo` (default with no key) | A local, rule-based stand-in. Nothing leaves your computer. Recipes are labeled "demo provider", "Find recipes online" searches the curated catalog instead of the web, and the photo "scan" reads the file name (for example `black_beans.jpg`). Use this for class demos and testing. |
+| `gemini` | Uses Google Gemini (`gemini-3.8-flash` by default; override with `GEMINI_MODEL`) through the official `google-genai` SDK. Created recipes, chat replies and photo scans use JSON output with a response schema. "Find recipes online" turns on the Google Search tool instead (Gemini does not combine it with a schema here, so the JSON is read from the reply text) and links each recipe to the page it came from. Get a key at https://aistudio.google.com/apikey. |
+| `demo` | A local, rule-based stand-in. Nothing leaves your computer. Recipes are labeled "demo provider", "Find recipes online" searches the curated catalog instead of the web, and the photo "scan" reads the file name (for example `black_beans.jpg`). Use this for class demos and testing. |
 | `anthropic` | Uses Claude (`claude-opus-5-5` by default; override with `PANTRYPAL_AI_MODEL`) through the official `anthropic` SDK. Sign in with `ant auth login`, or set `ANTHROPIC_API_KEY`. Requests use structured JSON output and server-side refusal fallback. The recipe chat supports "Create new recipes" only with this provider. |
-| `off` | AI features are hidden. Manual entry and curated recipes still work. |
+| `off` (default) | AI features are hidden. Manual entry and curated recipes still work. |
 
 ## Curating recipes
 

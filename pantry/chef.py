@@ -16,6 +16,7 @@ Every recipe the AI returns passes ai.validate_recipe (exclusions, time
 limit, ingredient mode) before it is shown; failing recipes are dropped.
 """
 import logging
+import re
 from dataclasses import dataclass, field
 
 from . import ai
@@ -191,7 +192,9 @@ def _clean_names(values, limit=20):
 
 
 def _validated(req, data, sources):
-    detected = _clean_names(data.get('ingredients_mentioned'))
+    message_words = ingredient_key(' '.join(re.findall(r'\w+', req.message)))
+    detected = [name for name in _clean_names(data.get('ingredients_mentioned'))
+                if contains_words(message_words, ingredient_key(' '.join(re.findall(r'\w+', name))))]
     available = req.pantry_names + req.chat_ingredients + detected
     recipes, rejected = [], 0
     raw_recipes = data.get('recipes') if isinstance(data.get('recipes'), list) else []

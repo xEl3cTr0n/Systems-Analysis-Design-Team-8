@@ -74,8 +74,8 @@ def recommend(items, excluded_ids, max_minutes=None, mode=MODE_HAVE, limit=None)
     """
     limit = limit or MAX_MATCHES[mode]
     allowed_missing = MAX_EXTRA if mode == MODE_EXTRA else 0
-    pantry_ids = {item.ingredient_id for item in items}
-    soon_ids = {item.ingredient_id for item in items if item.use_soon}
+    pantry_keys = {ingredient_key(item.ingredient.name) for item in items}
+    soon_keys = {ingredient_key(item.ingredient.name) for item in items if item.use_soon}
     recipes = Recipe.objects.filter(is_archived=False, source_type='curated').prefetch_related('lines__ingredient')
     if max_minutes is not None:
         recipes = recipes.filter(est_cook_minutes__lte=max_minutes)
@@ -87,16 +87,16 @@ def recommend(items, excluded_ids, max_minutes=None, mode=MODE_HAVE, limit=None)
         if not required or any(line.ingredient_id in excluded_ids for line in required):
             continue
         optional = [line for line in lines if not line.is_required]
-        missing = [line.ingredient.name for line in required if line.ingredient_id not in pantry_ids]
+        missing = [line.ingredient.name for line in required if ingredient_key(line.ingredient.name) not in pantry_keys]
         if len(missing) > allowed_missing or len(missing) == len(required):
             continue
         matches.append(Match(
             recipe=recipe,
             required=[line.ingredient.name for line in required],
-            optional_have=[l.ingredient.name for l in optional if l.ingredient_id in pantry_ids and l.ingredient_id not in excluded_ids],
-            optional_other=[l.ingredient.name for l in optional if l.ingredient_id not in pantry_ids and l.ingredient_id not in excluded_ids],
+            optional_have=[l.ingredient.name for l in optional if ingredient_key(l.ingredient.name) in pantry_keys and l.ingredient_id not in excluded_ids],
+            optional_other=[l.ingredient.name for l in optional if ingredient_key(l.ingredient.name) not in pantry_keys and l.ingredient_id not in excluded_ids],
             skipped=[l.ingredient.name for l in optional if l.ingredient_id in excluded_ids],
-            uses_soon=[l.ingredient.name for l in lines if l.ingredient_id in soon_ids and l.ingredient_id not in excluded_ids],
+            uses_soon=[l.ingredient.name for l in lines if ingredient_key(l.ingredient.name) in soon_keys and l.ingredient_id not in excluded_ids],
             missing=missing,
         ))
     matches.sort(key=lambda m: m.rank)

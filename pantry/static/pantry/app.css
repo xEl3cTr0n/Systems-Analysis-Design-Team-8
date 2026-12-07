@@ -33,3 +33,11 @@ hr{border:0;border-top:1px solid #e0e8dd;margin:26px 0}
 .composer-input{display:flex;gap:8px;align-items:stretch}.composer-input textarea{flex:1;min-height:52px;padding:10px 12px;border:1px solid #c9d7c8;border-radius:9px;font:inherit;font-size:16px;resize:vertical}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:700px){.bottom-nav{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}.bottom-nav a{font-size:12px}.chat-card{padding:18px 14px}.bubble,.bubble.assistant{max-width:100%;width:auto}}
+
+.form-field, .filter-row, .composer-input textarea, .columns > * { min-width: 0; }
+input, select, textarea { max-width: 100%; min-width: 0; }
+input[type="date"] { display: block; }
+@media (max-width: 400px) {
+  .filter-row, .composer-input { flex-direction: column; }
+  .filter-row input { flex: auto; }
+}

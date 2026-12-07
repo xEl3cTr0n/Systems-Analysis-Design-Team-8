@@ -69,6 +69,12 @@ class MatchingTests(MatchingBase):
         self.pantry(' EGGS ', 'Rice', 'spinach  ')
         self.assertIn('Spinach egg rice bowl', self.names())
 
+    def test_preexisting_singular_catalog_entry_still_matches(self):
+        legacy = Ingredient.objects.create(name='egg')
+        PantryItem.objects.create(user=self.user, display_name='Egg', ingredient=legacy)
+        self.pantry('rice', 'spinach')
+        self.assertIn('Spinach egg rice bowl', self.names())
+
     def test_time_filter_combines_with_ingredients(self):
         self.pantry(*FULL_PANTRY)
         self.assertEqual(self.names(10), ['Spinach tomato omelet'])

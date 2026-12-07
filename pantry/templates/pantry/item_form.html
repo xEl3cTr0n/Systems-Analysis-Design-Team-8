@@ -18,6 +18,8 @@
       {% if form.suggestion %}
       <button class="button primary" type="submit" name="use_suggestion" value="{{ form.suggestion }}">Use "{{ form.suggestion }}"</button>
       <button class="button secondary" type="submit" name="keep_as_typed" value="1">Keep "{{ form.typed_name }}"</button>
+      {% elif form.duplicate %}
+      <button class="button primary" type="submit" name="confirm_duplicate" value="{{ form.duplicate }}">Save another entry</button>
       {% else %}
       <button class="button primary" type="submit">{% if scanned %}Confirm and save{% elif form.instance.pk %}Save changes{% else %}Save ingredient{% endif %}</button>
       {% endif %}

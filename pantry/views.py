@@ -30,14 +30,14 @@ EMPTY_PANTRY = 'Add pantry items to generate a recipe.'
 CONSENT_COPY = {
     ConsentRecord.RECIPE_GENERATION: {
         'title': 'Generate recipes with AI',
-        'sends': ('the names of the pantry ingredients a recipe could use (minus any you exclude), your time limit, '
-                  'and what you type in the recipe chat'),
-        'never': 'your name, email, dates or storage locations',
+        'sends': ('ingredient names, including exclusions, which ingredients to use soon, your cooking filters, '
+                  'and recent messages when you use recipe chat'),
+        'never': 'account profile details, calendar dates or storage locations as separate fields',
     },
     ConsentRecord.IMAGE_PROCESSING: {
         'title': 'Scan food photos with AI',
         'sends': 'the one photo you choose for each scan',
-        'never': 'your name, email or pantry. PantryPal does not keep the photo after the scan',
+        'never': 'account profile details or your pantry list with the photo. PantryPal discards the photo after the scan',
     },
 }
 
@@ -178,7 +178,7 @@ def add_item(request):
         # Opening the confirmation step creates the one request ID it will use.
         form = ItemForm(initial={'request_id': uuid.uuid4()})
         return item_form_page(request, form, 'Add an ingredient')
-    form = ItemForm(request.POST)
+    form = ItemForm(request.POST, user=request.user)
     scanned = request.POST.get('scanned') == '1'
     title = 'Confirm scanned item' if scanned else 'Add an ingredient'
     if not form.is_valid():
@@ -198,7 +198,7 @@ def add_item(request):
 @require_http_methods(['GET', 'POST'])
 def edit_item(request, pk):
     item = get_object_or_404(PantryItem, pk=pk, user=request.user)
-    form = ItemForm(request.POST or None, instance=item, with_request_id=False)
+    form = ItemForm(request.POST or None, instance=item, user=request.user, with_request_id=False)
     if request.method == 'POST' and form.is_valid():
         try:
             with transaction.atomic():
@@ -270,12 +270,12 @@ def consent(request, purpose):
     if purpose not in CONSENT_COPY or not ai.enabled():
         raise Http404
     next_url = safe_next(request, reverse('home'))
-    if request.method == 'POST':
+    if request.method == 'POST' and request.POST.get('provider') == ai.provider():
         ConsentRecord.grant(request.user, purpose)
         messages.success(request, 'Thanks. You can withdraw this permission any time in Preferences.')
         return redirect(next_url)
     return render(request, 'pantry/consent.html', {
-        'purpose': purpose, 'copy': CONSENT_COPY[purpose], 'provider': ai.provider_label(), 'next': next_url,
+        'purpose': purpose, 'copy': CONSENT_COPY[purpose], 'provider': ai.provider_label(), 'provider_id': ai.provider(), 'next': next_url,
         'active': ConsentRecord.active_for(request.user, purpose),
     })
 
@@ -363,6 +363,8 @@ CHEF_MAX_MESSAGES = 20
 
 def chef_state(request):
     state = request.session.get(CHEF_SESSION_KEY) or {}
+    if state.get('provider') != ai.provider():
+        state = {'provider': ai.provider()}
     state.setdefault('messages', [])
     state.setdefault('ingredients', [])
     state.setdefault('prefs', {'mode': 'have', 'source': chef.SOURCE_CREATE, 'use_pantry': True, 'time': ''})

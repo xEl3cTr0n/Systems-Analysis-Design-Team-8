@@ -149,7 +149,10 @@ class PantryFlowTests(Base):
         self.assertEqual(second.status_code, 302)
         self.assertEqual(PantryItem.objects.filter(user=self.user).count(), 1)
         # A new confirmation step (new ID) can add a second carton of eggs.
-        self.client.post(reverse('add_item'), {**data, 'request_id': str(uuid.uuid4())})
+        repeat = {**data, 'request_id': str(uuid.uuid4())}
+        warning = self.client.post(reverse('add_item'), repeat)
+        self.assertContains(warning, 'Save another entry')
+        self.client.post(reverse('add_item'), {**repeat, 'confirm_duplicate': 'Eggs'})
         self.assertEqual(PantryItem.objects.filter(user=self.user).count(), 2)
         # Another user's request ID never collides.
         self.client.force_login(self.other)
@@ -261,9 +264,10 @@ class PreferenceTests(Base):
         self.assertContains(response, 'Use up to 50')
         self.assertFalse(IngredientExclusion.objects.exists())
 
+    @override_settings(PANTRYPAL_AI_PROVIDER='demo')
     def test_consent_withdraw_and_regrant(self):
         purpose = ConsentRecord.IMAGE_PROCESSING
-        self.client.post(reverse('consent', args=[purpose]), {'next': reverse('scan_item')})
+        self.client.post(reverse('consent', args=[purpose]), {'next': reverse('scan_item'), 'provider': 'demo'})
         self.assertTrue(ConsentRecord.active_for(self.user, purpose))
         self.client.post(reverse('withdraw_consent', args=[purpose]))
         self.assertFalse(ConsentRecord.active_for(self.user, purpose))
@@ -271,8 +275,9 @@ class PreferenceTests(Base):
         self.assertIsNotNone(record.withdrawn_at)
         self.assertFalse(record.is_active)
 
+    @override_settings(PANTRYPAL_AI_PROVIDER='demo')
     def test_consent_next_must_be_local(self):
-        response = self.client.post(reverse('consent', args=[ConsentRecord.RECIPE_GENERATION]), {'next': 'https://evil.example/'})
+        response = self.client.post(reverse('consent', args=[ConsentRecord.RECIPE_GENERATION]), {'next': 'https://evil.example/', 'provider': 'demo'})
         self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
         self.assertEqual(self.client.get(reverse('consent', args=['marketing'])).status_code, 404)
 

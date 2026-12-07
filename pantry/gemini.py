@@ -107,6 +107,8 @@ def generate(purpose, contents, *, system=None, schema=None, search=False):
     except _transport_errors() as exc:
         log.warning('%s: Gemini connection failed: %s', purpose, type(exc).__name__)
         raise AIUnavailable('connection') from exc
+    finally:
+        client.close()
 
     feedback = getattr(response, 'prompt_feedback', None)
     if feedback is not None and getattr(feedback, 'block_reason', None):

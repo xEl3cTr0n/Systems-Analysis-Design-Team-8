@@ -229,6 +229,23 @@ class GeminiChatTests(ChatBase):
         self.assertContains(page, 'Budget Bytes ↗')
         self.assertContains(page, 'Web sources used (1)')
 
+    def test_unmentioned_ingredients_do_not_become_available(self):
+        with GeminiPatch(fake_response(self.reply([self.recipe()], mentioned=['chicken', 'rice']))):
+            self.send('I have chicken', use_pantry='')
+        self.assertEqual(self.client.session['chef']['ingredients'], ['chicken'])
+        self.assertEqual(self.last()['recipes'], [])
+
+    def test_demo_permission_and_chat_do_not_transfer_to_gemini(self):
+        with override_settings(PANTRYPAL_AI_PROVIDER='demo'):
+            ConsentRecord.grant(self.user, ConsentRecord.RECIPE_GENERATION)
+            self.send('I have eggs')
+        with mock.patch.object(chef, 'ask') as ask:
+            response = self.send('any ideas?')
+            self.assertIn('/consent/', response.url)
+            ask.assert_not_called()
+        ConsentRecord.grant(self.user, ConsentRecord.RECIPE_GENERATION)
+        self.assertEqual(self.client.get(reverse('chef')).context['messages_list'], [])
+
     def test_create_mode_uses_structured_output(self):
         self.add('rice')
         with GeminiPatch(fake_response(self.reply([self.recipe()]))) as g:

@@ -11,7 +11,7 @@ recommendation rank, consent is-active) are computed, never stored.
 import uuid
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.db.models.functions import Length, Trim
 from django.db.models.lookups import GreaterThan
@@ -223,6 +223,7 @@ class ConsentRecord(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='consents')
     purpose = models.CharField(max_length=20, choices=PURPOSES)
+    provider = models.CharField(max_length=20, default='')
     granted_at = models.DateTimeField(default=timezone.now)
     withdrawn_at = models.DateTimeField(null=True, blank=True)
 
@@ -245,12 +246,16 @@ class ConsentRecord(models.Model):
 
     @classmethod
     def active_for(cls, user, purpose):
-        return cls.objects.filter(user=user, purpose=purpose, withdrawn_at__isnull=True).exists()
+        return cls.objects.filter(user=user, purpose=purpose, provider=settings.PANTRYPAL_AI_PROVIDER,
+                                  withdrawn_at__isnull=True).exists()
 
     @classmethod
     def grant(cls, user, purpose):
-        record = cls.objects.filter(user=user, purpose=purpose, withdrawn_at__isnull=True).first()
-        return record or cls.objects.create(user=user, purpose=purpose)
+        provider = settings.PANTRYPAL_AI_PROVIDER
+        with transaction.atomic():
+            active = cls.objects.filter(user=user, purpose=purpose, withdrawn_at__isnull=True)
+            active.exclude(provider=provider).update(withdrawn_at=timezone.now())
+            return active.get_or_create(provider=provider, user=user, purpose=purpose)[0]
 
     @classmethod
     def withdraw(cls, user, purpose):

@@ -3,7 +3,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
 from .chef import MAX_MESSAGE_CHARS, SOURCES
-from .matching import suggest
+from .matching import ingredient_key, suggest
 from .models import Ingredient, PantryItem, Recipe
 from .recipes import MODES
 
@@ -18,7 +18,8 @@ def parse_time_limit(raw):
     raw = (raw or '').strip()
     if not raw:
         return None, ''
-    if not (raw.isascii() and raw.isdigit()) or not Recipe.MIN_MINUTES <= int(raw) <= Recipe.MAX_MINUTES:
+    raw = raw.lstrip('0') or '0'
+    if len(raw) > len(str(Recipe.MAX_MINUTES)) or not (raw.isascii() and raw.isdigit()) or not Recipe.MIN_MINUTES <= int(raw) <= Recipe.MAX_MINUTES:
         return None, TIME_ERROR
     return int(raw), ''
 
@@ -54,10 +55,12 @@ class ItemForm(forms.ModelForm):
             'expiration_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
         }
 
-    def __init__(self, *args, with_request_id=True, **kwargs):
+    def __init__(self, *args, user=None, with_request_id=True, **kwargs):
         super().__init__(*args, **kwargs)
         if not with_request_id:
             del self.fields['request_id']
+        self.user = user
+        self.duplicate = None
         self.suggestion = None
         self.typed_name = ''
         # "Use suggestion" button (Milan): swap the typed name for the suggested catalog name.
@@ -79,16 +82,31 @@ class ItemForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         name = cleaned.get('display_name')
-        if not name or self.data.get('keep_as_typed'):
+        if not name:
             return cleaned
-        # Editing without changing the name should not ask again.
-        if self.instance.pk and name == self.instance.display_name:
+        key = ingredient_key(name)
+        if self.instance.pk and key == ingredient_key(self.instance.display_name):
             return cleaned
-        match = suggest(name, Ingredient.curated().values_list('name', flat=True))
-        if match:
-            self.suggestion = match
-            self.typed_name = name
-            self.add_error('display_name', f'Did you mean "{match}"?')
+        # A replay of a completed add goes back through the idempotent save.
+        items = PantryItem.objects.filter(user=self.user)
+        rid = cleaned.get('request_id')
+        if rid and items.filter(request_id=rid).exists():
+            return cleaned
+        if self.data.get('confirm_duplicate') == name:
+            return cleaned
+        if not self.data.get('keep_as_typed'):
+            match = suggest(name, Ingredient.curated().values_list('name', flat=True))
+            if match:
+                self.suggestion = match
+                self.typed_name = name
+                self.add_error('display_name', f'Did you mean "{match}"?')
+                return cleaned
+        for item in items.exclude(pk=self.instance.pk).only('display_name', 'storage_location'):
+            if ingredient_key(item.display_name) == key:
+                self.duplicate = name
+                self.add_error('display_name', f'"{item.display_name}" is already in your '
+                               f'{item.get_storage_location_display().lower()}. Save another entry?')
+                break
         return cleaned
 
 
