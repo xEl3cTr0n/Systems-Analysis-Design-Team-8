@@ -111,6 +111,8 @@ def item_form_page(request, form, title, scanned=False, status=200):
 
 @require_http_methods(['GET', 'POST'])
 def signup(request):
+    if settings.SHARED_DEMO:
+        return redirect('login')
     if request.user.is_authenticated:
         return redirect('home')
     form = SignUpForm(request.POST or None)
@@ -128,6 +130,8 @@ def signup(request):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def delete_account(request):
+    if settings.SHARED_DEMO:
+        raise Http404
     error = ''
     if request.method == 'POST':
         if not request.user.check_password(request.POST.get('password', '')):

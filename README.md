@@ -117,3 +117,12 @@ When you run `python manage.py migrate` with the default local development setti
 - Password: `Green-Cooking-42!`
 
 The account persists between browser sessions. Each teammate's local database and pantry data are separate; this does not host or synchronize the app. The migration never resets an existing account, and it does not create the account when `DJANGO_DEBUG=0`. To restore an account that was removed from a local development database, run `python manage.py create_demo_user`. That command also leaves any existing account unchanged. The demo account uses a publicly known password and is intended only for disposable local development, never a public deployment.
+
+## Shared demo on Vercel
+
+Deploy the Django project with a dedicated Neon Postgres database. The production
+environment requires DATABASE_URL, DJANGO_SECRET_KEY and PANTRYPAL_DEMO_PASSWORD.
+For Gemini, set PANTRYPAL_AI_PROVIDER to gemini and store GEMINI_API_KEY as a
+sensitive production variable. The build applies migrations and creates the
+ordinary pantrydemo user once. Sign-ups and account deletion are disabled in
+the shared demo. All testers using this login share its pantry and preferences.

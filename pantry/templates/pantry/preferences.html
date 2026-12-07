@@ -32,8 +32,10 @@
   {% endfor %}
   {% endif %}
 
+  {% if not SHARED_DEMO %}
   <hr>
   <p class="muted">You can also remove your account and saved pantry data.</p>
   <p><a href="{% url 'delete_account' %}">Delete my account</a></p>
+  {% endif %}
 </section>
 {% endblock %}

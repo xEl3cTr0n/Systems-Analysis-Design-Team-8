@@ -8,10 +8,20 @@ def env_flag(name, default):
     return os.environ.get(name, default).strip().lower() in ('1', 'true', 'yes', 'on')
 
 
-# Local development defaults. See README before deploying publicly.
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'local-development-only-do-not-deploy')
-DEBUG = env_flag('DJANGO_DEBUG', '1')
+ON_VERCEL = os.environ.get('VERCEL') == '1'
+
+SECRET_KEY = os.environ['DJANGO_SECRET_KEY'] if ON_VERCEL else os.environ.get(
+    'DJANGO_SECRET_KEY', 'local-development-only-do-not-deploy'
+)
+DEBUG = False if ON_VERCEL else env_flag('DJANGO_DEBUG', '1')
+SHARED_DEMO = ON_VERCEL
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',')
+
+if ON_VERCEL:
+    ALLOWED_HOSTS.extend(os.environ[k] for k in ('VERCEL_URL', 'VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_BRANCH_URL') if os.environ.get(k))
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 INSTALLED_APPS = [
     'django.contrib.auth', 'django.contrib.contenttypes', 'django.contrib.sessions', 'django.contrib.messages',
@@ -40,6 +50,12 @@ DATABASES = {'default': {
     'NAME': os.environ.get('PANTRYPAL_DB_PATH', BASE_DIR / 'db.sqlite3'),
     'OPTIONS': {'timeout': 5},
 }}
+if ON_VERCEL or os.environ.get('DATABASE_URL'):
+    import dj_database_url
+
+    DATABASES['default'] = dj_database_url.parse(os.environ['DATABASE_URL'], conn_max_age=0)
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
@@ -50,7 +66,8 @@ LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'America/Los_Angeles'
 USE_I18N = True
 USE_TZ = True
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
