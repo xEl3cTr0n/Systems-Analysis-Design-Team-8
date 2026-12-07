@@ -1,0 +1,14 @@
+from django.urls import path
+from django.contrib.auth import views as auth_views
+from . import views
+urlpatterns = [
+    path('', views.home, name='home'),
+    path('signup/', views.signup, name='signup'),
+    path('login/', auth_views.LoginView.as_view(template_name='pantry/login.html'), name='login'),
+    path('logout/', auth_views.LogoutView.as_view(), name='logout'),
+    path('items/add/', views.add_item, name='add_item'),
+    path('items/<int:pk>/edit/', views.edit_item, name='edit_item'),
+    path('items/<int:pk>/remove/', views.remove_item, name='remove_item'),
+    path('preferences/', views.preferences, name='preferences'),
+    path('account/delete/', views.delete_account, name='delete_account'),
+]
