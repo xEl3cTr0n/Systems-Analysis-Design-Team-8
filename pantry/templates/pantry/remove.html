@@ -1,1 +1,17 @@
-{% extends 'pantry/base.html' %}{% block title %}Remove ingredient · PantryPal{% endblock %}{% block content %}<section class="form-card card"><p class="eyebrow">YOUR PANTRY</p><h1>Remove {{ item.name }}?</h1><p class="muted">This will remove this entry from your pantry.</p><form method="post">{% csrf_token %}<div class="actions"><button class="button danger" type="submit">Remove ingredient</button><a class="button secondary" href="{% url 'home' %}#pantry">Keep it</a></div></form></section>{% endblock %}
+{% extends 'pantry/base.html' %}
+{% block title %}Remove ingredient · PantryPal{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">YOUR PANTRY</p>
+  <h1>Remove {{ item.display_name }}?</h1>
+  <p class="muted">This will remove this entry from your pantry.</p>
+  {% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="actions">
+      <button class="button danger" type="submit">{% if error %}Try again{% else %}Remove ingredient{% endif %}</button>
+      <a class="button secondary" href="{% url 'home' %}#pantry">Keep it</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

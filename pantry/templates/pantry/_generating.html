@@ -1,0 +1,27 @@
+{# "Generating..." state with Cancel (SD-01). Cancel stops the page load, so a late reply is never shown. #}
+<div class="overlay" id="generating" hidden>
+  <div class="overlay-card card" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <h2>{{ label|default:"Generating…" }}</h2>
+    <p class="muted">This can take up to 30 seconds.</p>
+    <button class="button secondary full" type="button" id="cancel-generate">Cancel</button>
+  </div>
+</div>
+<script>
+(function () {
+  var overlay = document.getElementById('generating');
+  if (!overlay) return;
+  document.querySelectorAll('form.js-generate').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      overlay.hidden = false;
+      form.querySelectorAll('button[type=submit]').forEach(function (b) { b.disabled = true; });
+    });
+  });
+  document.getElementById('cancel-generate').addEventListener('click', function () {
+    window.stop();
+    overlay.hidden = true;
+    document.querySelectorAll('form.js-generate button[type=submit]').forEach(function (b) { b.disabled = false; });
+  });
+  window.addEventListener('pageshow', function () { overlay.hidden = true; });
+})();
+</script>

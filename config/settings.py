@@ -1,16 +1,51 @@
+import os
 from pathlib import Path
+
 BASE_DIR = Path(__file__).resolve().parent.parent
-# Local development only. See README before deploying publicly.
-SECRET_KEY = 'local-development-only-do-not-deploy'
-DEBUG = True
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]']
-INSTALLED_APPS = ['django.contrib.auth', 'django.contrib.contenttypes', 'django.contrib.sessions', 'django.contrib.messages', 'django.contrib.staticfiles', 'pantry']
-MIDDLEWARE = ['django.middleware.security.SecurityMiddleware', 'django.contrib.sessions.middleware.SessionMiddleware', 'django.middleware.common.CommonMiddleware', 'django.middleware.csrf.CsrfViewMiddleware', 'django.contrib.auth.middleware.AuthenticationMiddleware', 'django.contrib.messages.middleware.MessageMiddleware', 'django.middleware.clickjacking.XFrameOptionsMiddleware']
+
+
+def env_flag(name, default):
+    return os.environ.get(name, default).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+# Local development defaults. See README before deploying publicly.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'local-development-only-do-not-deploy')
+DEBUG = env_flag('DJANGO_DEBUG', '1')
+ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',')
+
+INSTALLED_APPS = [
+    'django.contrib.auth', 'django.contrib.contenttypes', 'django.contrib.sessions', 'django.contrib.messages',
+    'django.contrib.staticfiles', 'pantry',
+]
+MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware', 'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware', 'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware', 'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
 ROOT_URLCONF = 'config.urls'
-TEMPLATES = [{'BACKEND':'django.template.backends.django.DjangoTemplates','APP_DIRS':True,'OPTIONS':{'context_processors':['django.template.context_processors.request','django.contrib.auth.context_processors.auth','django.contrib.messages.context_processors.messages']}}]
+TEMPLATES = [{
+    'BACKEND': 'django.template.backends.django.DjangoTemplates',
+    'APP_DIRS': True,
+    'OPTIONS': {'context_processors': [
+        'django.template.context_processors.request', 'django.contrib.auth.context_processors.auth',
+        'django.contrib.messages.context_processors.messages', 'pantry.context_processors.pantrypal',
+    ]},
+}]
 WSGI_APPLICATION = 'config.wsgi.application'
-DATABASES = {'default': {'ENGINE':'django.db.backends.sqlite3','NAME':BASE_DIR / 'db.sqlite3'}}
-AUTH_PASSWORD_VALIDATORS = [{'NAME':'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},{'NAME':'django.contrib.auth.password_validation.MinimumLengthValidator'},{'NAME':'django.contrib.auth.password_validation.CommonPasswordValidator'},{'NAME':'django.contrib.auth.password_validation.NumericPasswordValidator'}]
+
+# Inventory Store. D3 proposes a 5 s timeout for database reads.
+DATABASES = {'default': {
+    'ENGINE': 'django.db.backends.sqlite3',
+    'NAME': os.environ.get('PANTRYPAL_DB_PATH', BASE_DIR / 'db.sqlite3'),
+    'OPTIONS': {'timeout': 5},
+}}
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+]
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'America/Los_Angeles'
 USE_I18N = True
@@ -20,3 +55,25 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
+
+# --- PantryPal external services (Deliverable 3) ------------------------------
+# AI provider: "demo" (local stand-in, nothing leaves the server), "anthropic"
+# (Claude API; needs ANTHROPIC_API_KEY or `ant auth login`), or "off".
+PANTRYPAL_AI_PROVIDER = os.environ.get('PANTRYPAL_AI_PROVIDER', 'demo').strip().lower()
+PANTRYPAL_AI_MODEL = os.environ.get('PANTRYPAL_AI_MODEL', 'claude-opus-5-5')
+PANTRYPAL_AI_TIMEOUT_SECONDS = 30  # Proposed in D3; Product Owner approval pending.
+PANTRYPAL_SCAN_MAX_BYTES = 3_500_000  # Keeps base64 photos under the provider's 5 MB image limit.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5_000_000
+
+# Google Analytics: fire-and-forget, only loaded when a measurement ID is set.
+# What is collected and the consent notice still need Product Owner approval.
+GA_MEASUREMENT_ID = os.environ.get('GA_MEASUREMENT_ID', '')
+
+# Monitoring and error logging: provider failures and save errors go here.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {'plain': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'}},
+    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'plain'}},
+    'loggers': {'pantry': {'handlers': ['console'], 'level': os.environ.get('PANTRYPAL_LOG_LEVEL', 'INFO')}},
+}
