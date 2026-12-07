@@ -2,36 +2,50 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from .models import PantryItem, Preference
+from .recipes import standard_label
+
 
 class SignUpForm(UserCreationForm):
     email = forms.EmailField(required=True)
+
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ('username', 'email')
+
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('An account already uses this email.')
         return email
 
+
 class ItemForm(forms.ModelForm):
     class Meta:
         model = PantryItem
-        fields = ('name','location','expiration_date')
-        labels = {'name':'Ingredient', 'location':'Store in', 'expiration_date':'Date (optional)'}
-        widgets = {'name':forms.TextInput(attrs={'placeholder':'e.g. chickpeas', 'autocomplete':'off'}), 'expiration_date':forms.DateInput(attrs={'type':'date'}, format='%Y-%m-%d')}
+        fields = ('name', 'location', 'expiration_date')
+        labels = {'name': 'Ingredient', 'location': 'Store in', 'expiration_date': 'Date (optional)'}
+        widgets = {
+            'name': forms.TextInput(attrs={'placeholder': 'e.g. chickpeas', 'autocomplete': 'off'}),
+            'expiration_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+        }
+
     def clean_name(self):
-        value = self.cleaned_data['name'].strip()
+        value = ' '.join(self.cleaned_data['name'].split())
         if not value:
             raise forms.ValidationError('Ingredient name is required.')
+        label = standard_label(value)
+        if label and value.casefold() != label:
+            return label
         return value
+
 
 class PreferenceForm(forms.ModelForm):
     class Meta:
         model = Preference
         fields = ('exclusions',)
-        labels = {'exclusions':'Ingredients to leave out'}
-        widgets = {'exclusions': forms.TextInput(attrs={'placeholder':'e.g. onion, milk'})}
+        labels = {'exclusions': 'Ingredients to leave out'}
+        widgets = {'exclusions': forms.TextInput(attrs={'placeholder': 'e.g. onion, milk'})}
+
     def clean_exclusions(self):
         parts = [s.strip() for s in self.cleaned_data['exclusions'].split(',') if s.strip()]
         if len(parts) > 50 or any(len(part) > 100 for part in parts):

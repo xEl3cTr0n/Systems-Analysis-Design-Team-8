@@ -1,7 +1,8 @@
 from types import SimpleNamespace
 from unittest.mock import patch
-from django.test import SimpleTestCase
-from .recipes import matches
+from django.test import SimpleTestCase, TestCase
+from .forms import ItemForm
+from .recipes import matches, standard_label, suggest
 
 FULL_PANTRY = ['eggs', 'rice', 'spinach', 'tomatoes', 'black beans']
 
@@ -71,17 +72,53 @@ class ExclusionTests(SimpleTestCase):
         self.assertEqual(result, ['Black bean rice bowl'])
 
 
-class KnownGapTests(SimpleTestCase):
-    """Current behavior the team may want to change. Update these if a fix lands."""
+class NormalizationTests(SimpleTestCase):
+    def test_singular_pantry_name_matches_plural_recipe(self):
+        result = names(matches(pantry('egg', 'rice', 'spinach'), '', None))
+        self.assertIn('Spinach egg rice bowl', result)
 
-    def test_gap_singular_pantry_name_does_not_match_plural_recipe(self):
-        self.assertEqual(matches(pantry('egg', 'rice', 'spinach'), '', None), [])
-
-    def test_gap_extra_inner_space_blocks_match(self):
+    def test_extra_inner_spaces_still_match(self):
         items = pantry('eggs', 'rice', 'spinach', 'tomatoes', 'black  beans')
-        self.assertNotIn('Black bean rice bowl', names(matches(items, '', None)))
+        self.assertIn('Black bean rice bowl', names(matches(items, '', None)))
 
-    def test_gap_exclusion_over_blocks_by_substring(self):
+    def test_egg_exclusion_does_not_block_eggplant(self):
         fake = [{'name': 'Eggplant stir fry', 'time': 15, 'ingredients': ['eggplant'], 'steps': []}]
         with patch('pantry.recipes.RECIPES', fake):
-            self.assertEqual(matches(pantry('eggplant'), 'egg', None), [])
+            self.assertEqual(names(matches(pantry('eggplant'), 'egg', None)), ['Eggplant stir fry'])
+            self.assertEqual(matches(pantry('eggplant'), 'eggplant', None), [])
+
+    def test_word_exclusion_blocks_multiword_ingredient(self):
+        result = names(matches(pantry(*FULL_PANTRY), 'bean', None))
+        self.assertNotIn('Black bean rice bowl', result)
+        self.assertNotIn('Bean & egg breakfast bowl', result)
+
+
+class SuggestionTests(SimpleTestCase):
+    def test_standard_label_handles_case_spacing_and_plural(self):
+        self.assertEqual(standard_label('Egg'), 'eggs')
+        self.assertEqual(standard_label(' black   Bean '), 'black beans')
+        self.assertEqual(standard_label('tomatos'), 'tomatoes')
+
+    def test_misspellings_get_a_suggestion(self):
+        self.assertEqual(suggest('spinch'), 'spinach')
+        self.assertEqual(suggest('egss'), 'eggs')
+
+    def test_no_suggestion_for_known_or_unrelated_names(self):
+        self.assertIsNone(suggest('eggs'))
+        self.assertIsNone(suggest('chocolate'))
+
+
+class ItemFormNameTests(TestCase):
+    def clean(self, name):
+        form = ItemForm({'name': name, 'location': 'pantry', 'expiration_date': ''})
+        self.assertTrue(form.is_valid(), form.errors)
+        return form.cleaned_data['name']
+
+    def test_inner_spaces_are_collapsed(self):
+        self.assertEqual(self.clean('  Brown   rice '), 'Brown rice')
+
+    def test_plural_is_standardized_to_recipe_label(self):
+        self.assertEqual(self.clean('Egg'), 'eggs')
+
+    def test_case_only_difference_keeps_user_text(self):
+        self.assertEqual(self.clean('Rice'), 'Rice')
