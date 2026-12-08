@@ -13,5 +13,13 @@
   {% if match.missing %}<p class="item-meta">To buy: <strong>{{ match.missing|join:", " }}</strong></p>{% endif %}
   {% if match.optional_other %}<p class="item-meta">Optional extras: {{ match.optional_other|join:", " }}</p>{% endif %}
   {% if match.skipped %}<p class="item-meta">Leave out: {{ match.skipped|join:", " }} (excluded)</p>{% endif %}
-  <details><summary>View preparation</summary><ol>{% for step in match.recipe.steps %}<li>{{ step }}</li>{% endfor %}</ol></details>
+  <details><summary>How are we cooking?</summary>
+    <div class="cooking-cue">
+      <div class="cook-visual {{ match.cooking.visual }}" role="img" aria-label="Animated illustration of a pan with a {{ match.cooking.utensil|lower }} {{ match.cooking.action|lower }}">
+        <span class="cook-pan"><span class="cook-food"></span></span><span class="cook-utensil" aria-hidden="true">🥄</span><span class="cook-motion" aria-hidden="true">↻</span>
+      </div>
+      <div><p class="cook-action">{{ match.cooking.action }}</p><p class="cook-detail"><strong>Use:</strong> {{ match.cooking.utensil }}</p><p class="cook-detail">{{ match.cooking.cue }}</p></div>
+    </div>
+    <ol>{% for step in match.recipe.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+  </details>
 </article>

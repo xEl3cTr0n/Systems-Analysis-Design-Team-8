@@ -19,6 +19,28 @@ MAX_MATCHES = {MODE_HAVE: 5, MODE_EXTRA: 8}
 MAX_EXTRA = 3
 
 
+def cooking_guidance(recipe):
+    """Return a compact, practical cooking cue for the recipe card."""
+    title = recipe.title.casefold()
+    if 'omelet' in title:
+        return {'action': 'Lift and fold', 'utensil': 'Rubber spatula',
+                'cue': 'Use the flexible edge to lift the set egg and fold it over once.', 'visual': 'fold'}
+    if 'fried rice' in title or 'stir-fry' in title:
+        return {'action': 'Toss and stir', 'utensil': 'Wok spatula or wooden spoon',
+                'cue': 'Keep the ingredients moving so the pan stays hot and nothing sticks.', 'visual': 'stir'}
+    if 'quesadilla' in title or 'melt' in title or 'toast' in title:
+        return {'action': 'Press and flip', 'utensil': 'Wide spatula',
+                'cue': 'Slide underneath, flip once, and press gently until the filling is hot.', 'visual': 'fold'}
+    if 'oats' in title or 'curry' in title or 'pasta' in title:
+        return {'action': 'Stir gently', 'utensil': 'Wooden spoon',
+                'cue': 'Scrape the bottom in slow circles so the sauce stays smooth and even.', 'visual': 'stir'}
+    if 'potatoes' in title:
+        return {'action': 'Turn and scrape', 'utensil': 'Wooden spatula',
+                'cue': 'Turn the pieces now and then, scraping up the browned bits from the pan.', 'visual': 'stir'}
+    return {'action': 'Stir gently', 'utensil': 'Wooden spoon',
+            'cue': 'Stir from the bottom in wide circles until everything is warmed through.', 'visual': 'stir'}
+
+
 def parse_mode(raw):
     return MODE_EXTRA if raw == MODE_EXTRA else MODE_HAVE
 
@@ -32,6 +54,7 @@ class Match:
     skipped: list = field(default_factory=list)  # optional ingredients the user excludes
     uses_soon: list = field(default_factory=list)
     missing: list = field(default_factory=list)  # required ingredients to buy
+    cooking: dict = field(default_factory=dict)
 
     @property
     def rank(self):
@@ -98,6 +121,7 @@ def recommend(items, excluded_ids, max_minutes=None, mode=MODE_HAVE, limit=None)
             skipped=[l.ingredient.name for l in optional if l.ingredient_id in excluded_ids],
             uses_soon=[l.ingredient.name for l in lines if ingredient_key(l.ingredient.name) in soon_keys and l.ingredient_id not in excluded_ids],
             missing=missing,
+            cooking=cooking_guidance(recipe),
         ))
     matches.sort(key=lambda m: m.rank)
     return matches[:limit]
