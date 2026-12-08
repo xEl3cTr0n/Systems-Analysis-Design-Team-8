@@ -1,0 +1,26 @@
+{% extends 'pantry/base.html' %}
+{% block title %}Invite a teammate · PantryPal{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <h1>Invite a teammate</h1>
+  <p>Share this link with your team. Each person can create a private pantry and a recipe inbox. The link works for seven days.</p>
+  <label for="invite-url">Team sign-up link</label>
+  <input id="invite-url" type="url" readonly value="{{ invite_url }}">
+  <button type="button" class="button secondary" id="copy-invite">Copy invite link</button>
+  <span role="status" id="copy-status"></span>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('copy-invite').onclick = async () => {
+  const field = document.getElementById('invite-url');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    document.getElementById('copy-status').textContent = 'Link copied.';
+  } catch {
+    field.select();
+    document.getElementById('copy-status').textContent = 'Copy the selected link.';
+  }
+};
+</script>
+{% endblock %}

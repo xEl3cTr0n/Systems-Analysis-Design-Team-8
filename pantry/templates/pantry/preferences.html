@@ -1,1 +1,45 @@
-{% extends 'pantry/base.html' %}{% block title %}Preferences · PantryPal{% endblock %}{% block content %}<section class="form-card card"><a class="back" href="{% url 'home' %}#recipes">← Back to meals</a><p class="eyebrow">MAKE IT YOURS</p><h1>Food preferences</h1><p class="muted">Optional. Separate ingredients with commas. These are text filters and cannot guarantee allergy safety.</p><form method="post">{% csrf_token %}{% include 'pantry/form_fields.html' %}<div class="actions"><button class="button primary" type="submit">Save preferences</button><a class="button secondary" href="{% url 'home' %}#recipes">Cancel</a></div></form><hr><p class="muted">You can also remove your account and saved pantry data.</p><p><a href="{% url 'delete_account' %}">Delete my account</a></p></section>{% endblock %}
+{% extends 'pantry/base.html' %}
+{% block title %}Preferences · PantryPal{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <a class="back" href="{% url 'home' %}#recipes">← Back to meals</a>
+  <p class="eyebrow">MAKE IT YOURS</p>
+  <h1>Food preferences</h1>
+  <p class="muted">Optional. Recipes that need an excluded ingredient are hidden. Exclusions match catalog names and cannot guarantee allergy safety.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% include 'pantry/form_fields.html' %}
+    <div class="actions">
+      <button class="button primary" type="submit">Save preferences</button>
+      <a class="button secondary" href="{% url 'home' %}#recipes">Cancel</a>
+    </div>
+  </form>
+  {% include 'pantry/_catalog.html' %}
+
+  {% if ai_enabled %}
+  <hr>
+  <h2 id="ai-permissions">AI permissions</h2>
+  <p class="muted">AI features send data to {{ provider }} only while you allow it.</p>
+  {% for c in consents %}
+  <div class="consent-row">
+    <div><strong>{{ c.label }}</strong><p class="item-meta">{% if c.active %}Allowed{% else %}Not allowed{% endif %}</p></div>
+    {% if c.active %}
+    <form method="post" action="{% url 'withdraw_consent' c.purpose %}">{% csrf_token %}<button class="button secondary compact" type="submit">Withdraw</button></form>
+    {% else %}
+    <a class="button secondary compact" href="{% url 'consent' c.purpose %}?next={% url 'preferences' %}">Allow</a>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <hr>
+  <h2>Team account</h2>
+  <p>Signed in as <strong>{{ user.username }}</strong>. Teammates can send recipes to this username.</p>
+  <a class="button secondary" href="{% url 'team_invite' %}">Invite a teammate</a>
+  {% if not SHARED_DEMO or user.username != 'pantrydemo' %}
+  <hr>
+  <p class="muted">You can also remove your account and saved pantry data.</p>
+  <p><a href="{% url 'delete_account' %}">Delete my account</a></p>
+  {% endif %}
+</section>
+{% endblock %}

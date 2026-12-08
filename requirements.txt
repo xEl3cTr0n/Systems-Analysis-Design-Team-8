@@ -1,1 +1,6 @@
 Django>=5.2,<5.3
+# AI providers. Only the one selected by PANTRYPAL_AI_PROVIDER is used; the app runs without them.
+google-genai>=3.7,<4
+anthropic>=2.17,<3
+dj-database-url>=3,<4
+psycopg[binary]>=3.2,<4

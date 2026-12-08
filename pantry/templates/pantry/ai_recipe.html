@@ -1,0 +1,39 @@
+{% extends 'pantry/base.html' %}
+{% block title %}Generated recipe · PantryPal{% endblock %}
+{% block content %}
+<section class="form-card card wide">
+  <a class="back" href="{% url 'home' %}#ai">← Back to meals</a>
+  {% if kind == 'ok' %}
+    <p class="eyebrow">AI-GENERATED RECIPE{% if demo %} · DEMO PROVIDER{% endif %}</p>
+    <h1>{{ recipe.title }}</h1>
+    <a href="{% url 'recipe_box' %}">View or share in recipe box</a>
+    <p class="item-meta">{{ recipe.est_cook_minutes }} min{% if recipe.effort_level %} · {{ recipe.effort_level|capfirst }} effort{% endif %}{% if recipe.cleanup_level %} · {{ recipe.cleanup_level|capfirst }} cleanup{% endif %}</p>
+    <span class="recipe-tag ai-tag">AI-generated · {% if mode == 'extra' %}checked against your exclusions{% else %}checked against your pantry{% endif %}</span>
+    <h2 class="subhead">Ingredients</h2>
+    <p class="ingredient-line">{% for name in recipe.have %}<span>{{ name }}</span>{% endfor %}{% for name in recipe.extra %}<span class="missing-buy">{{ name }}</span>{% endfor %}</p>
+    {% if recipe.extra %}<p class="item-meta">To buy: <strong>{{ recipe.extra|join:", " }}</strong></p>{% endif %}
+    <h2 class="subhead">Preparation</h2>
+    <ol class="steps">{% for step in recipe.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    <p class="footnote">AI recipes are not reviewed by the team. Use your judgement, cook food through, and check labels for allergens.</p>
+  {% else %}
+    <p class="eyebrow">AI RECIPE</p>
+    <h1>{% if kind == 'unavailable' %}AI is unavailable{% elif kind == 'rejected' %}No matching recipe{% else %}Can't generate yet{% endif %}</h1>
+    <p class="errors" role="alert">{{ error }}</p>
+    {% if empty %}<p><a class="button secondary" href="{% url 'add_item' %}">Add pantry items</a></p>{% endif %}
+  {% endif %}
+
+  {% if kind != 'input' %}
+  <form class="js-generate actions" method="post" action="{% url 'generate_recipe' %}">
+    {% csrf_token %}<input type="hidden" name="time" value="{{ time }}"><input type="hidden" name="mode" value="{{ mode }}">
+    <button class="button {% if kind == 'ok' %}secondary{% else %}primary{% endif %}" type="submit">{% if kind == 'ok' %}Generate another{% else %}Try again{% endif %}</button>
+    <a class="button secondary" href="{% url 'chef' %}">Open recipe chat</a>
+  </form>
+  {% endif %}
+
+  {% if kind == 'unavailable' %}
+  <h2 class="subhead">Curated recipes you can make instead</h2>
+  {% for match in fallback %}{% include 'pantry/_recipe_match.html' %}{% empty %}<p class="muted">No curated recipes match your pantry and filters right now.</p>{% endfor %}
+  {% endif %}
+</section>
+{% include 'pantry/_generating.html' %}
+{% endblock %}

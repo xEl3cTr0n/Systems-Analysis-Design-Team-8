@@ -1,0 +1,21 @@
+{% extends 'pantry/base.html' %}
+{% block title %}Scan an item · PantryPal{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <a class="back" href="{% url 'home' %}#pantry">← Back to pantry</a>
+  <p class="eyebrow">AI SCAN</p>
+  <h1>Scan a food item</h1>
+  <p class="muted">Take or choose one photo of a single item (JPEG, PNG, GIF or WebP, up to {{ max_mb }} MB). You'll check the suggestion before anything is saved. The photo is not kept.</p>
+  {% if demo %}<p class="notice-soft">Demo provider: the suggestion comes from the photo's file name (for example <code>black_beans.jpg</code>).</p>{% endif %}
+  {% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="js-generate">
+    {% csrf_token %}
+    {% include 'pantry/form_fields.html' %}
+    <div class="actions">
+      <button class="button primary" type="submit">Scan photo</button>
+      <a class="button secondary" href="{% url 'add_item' %}">Enter manually</a>
+    </div>
+  </form>
+</section>
+{% include 'pantry/_generating.html' with label='Scanning…' %}
+{% endblock %}

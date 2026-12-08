@@ -1,0 +1,8 @@
+<h3>{{ recipe.title }}</h3>
+<p class="item-meta">{{ recipe.est_cook_minutes }} min{% if recipe.effort_level %} · {{ recipe.effort_level|capfirst }} effort{% endif %}</p>
+<details>
+  <summary>Ingredients and preparation</summary>
+  <p>{{ recipe.ingredients|join:", " }}</p>
+  <ol class="steps">{% for step in recipe.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+  {% if recipe.source_url %}<a href="{{ recipe.source_url }}" rel="noopener noreferrer">Recipe source</a>{% endif %}
+</details>

@@ -1,1 +1,31 @@
-{% extends 'pantry/base.html' %}{% block title %}{{ title }} · PantryPal{% endblock %}{% block content %}<section class="form-card card"><a class="back" href="{% url 'home' %}#pantry">← Back to pantry</a><p class="eyebrow">YOUR INGREDIENTS</p><h1>{{ title }}</h1><p class="muted">Dates are optional and are reminders only.</p><form method="post">{% csrf_token %}{% include 'pantry/form_fields.html' %}<div class="actions"><button class="button primary" type="submit">Save ingredient</button><a class="button secondary" href="{% url 'home' %}#pantry">Cancel</a></div></form></section>{% endblock %}
+{% extends 'pantry/base.html' %}
+{% block title %}{{ title }} · PantryPal{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <a class="back" href="{% url 'home' %}#pantry">← Back to pantry</a>
+  <p class="eyebrow">YOUR INGREDIENTS</p>
+  <h1>{{ title }}</h1>
+  {% if scanned %}
+  <p class="notice-soft">Suggested from your photo. Check and edit it. Nothing is saved until you press Confirm.</p>
+  {% else %}
+  <p class="muted">Dates are optional and are reminders only.</p>
+  {% endif %}
+  <form method="post" action="{% if form.instance.pk %}{% url 'edit_item' form.instance.pk %}{% else %}{% url 'add_item' %}{% endif %}">
+    {% csrf_token %}
+    {% if scanned %}<input type="hidden" name="scanned" value="1">{% endif %}
+    {% include 'pantry/form_fields.html' %}
+    <div class="actions">
+      {% if form.suggestion %}
+      <button class="button primary" type="submit" name="use_suggestion" value="{{ form.suggestion }}">Use "{{ form.suggestion }}"</button>
+      <button class="button secondary" type="submit" name="keep_as_typed" value="1">Keep "{{ form.typed_name }}"</button>
+      {% elif form.duplicate %}
+      <button class="button primary" type="submit" name="confirm_duplicate" value="{{ form.duplicate }}">Save another entry</button>
+      {% else %}
+      <button class="button primary" type="submit">{% if scanned %}Confirm and save{% elif form.instance.pk %}Save changes{% else %}Save ingredient{% endif %}</button>
+      {% endif %}
+      <a class="button secondary" href="{% url 'home' %}#pantry">Cancel</a>
+    </div>
+  </form>
+  {% include 'pantry/_catalog.html' %}
+</section>
+{% endblock %}
