@@ -12,8 +12,8 @@
     <h2 class="subhead">Ingredients</h2>
     <p class="ingredient-line">{% for name in recipe.have %}<span>{{ name }}</span>{% endfor %}{% for name in recipe.extra %}<span class="missing-buy">{{ name }}</span>{% endfor %}</p>
     {% if recipe.extra %}<p class="item-meta">To buy: <strong>{{ recipe.extra|join:", " }}</strong></p>{% endif %}
-    <h2 class="subhead">Preparation</h2>
-    <ol class="steps">{% for step in recipe.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    <h2 class="subhead">Cooking instructions</h2>
+    {% include 'pantry/_cooking_steps.html' with steps=recipe.steps only %}
     <p class="footnote">AI recipes are not reviewed by the team. Use your judgement, cook food through, and check labels for allergens.</p>
   {% else %}
     <p class="eyebrow">AI RECIPE</p>
