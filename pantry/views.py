@@ -107,6 +107,7 @@ def save_confirmed_item(user, form):
         raise
 
 
+@never_cache
 def item_form_page(request, form, title, scanned=False, status=200):
     names = catalog_names(request.user)
     # Personal names remain limited to catalog_names' existing account scope.
@@ -162,6 +163,7 @@ def delete_account(request):
 @never_cache
 @login_required
 def home(request):
+    polling = 'X-Pantry-Version' in request.headers
     max_minutes, time_error = parse_time_limit(request.GET.get('time'))
     mode = parse_mode(request.GET.get('mode'))
     context = {
@@ -172,6 +174,8 @@ def home(request):
     try:
         items = load_pantry(request.user)
     except DatabaseError:
+        if polling:
+            return JsonResponse({'owner': request.user.pk, 'error': PANTRY_LOAD_ERROR}, status=503)
         context['pantry_error'] = PANTRY_LOAD_ERROR
         return render(request, 'pantry/home.html', context, status=503)
     context['items'] = items
@@ -185,16 +189,19 @@ def home(request):
         context['pantry_version'] = version
         if request.headers.get('X-Pantry-Version') == version:
             return HttpResponse(status=204)
-        blocked = blocked_ingredient_ids([ingredient_key(n) for n in context['excluded']])
+        if not time_error:
+            blocked = blocked_ingredient_ids([ingredient_key(n) for n in context['excluded']])
+            matches = recommend(items, blocked, max_minutes, mode)
+            if mode != MODE_EXTRA and items:
+                context['extra_count'] = len(recommend(items, blocked, max_minutes, MODE_EXTRA)) - len(matches)
+            context['matches'] = matches
     except DatabaseError:
-        log.warning('exclusions read failed', exc_info=True)
+        log.warning('recipe availability check failed', exc_info=True)
+        if polling:
+            return JsonResponse({'owner': request.user.pk, 'error': EXCLUSIONS_ERROR}, status=503)
         context['exclusion_error'] = EXCLUSIONS_ERROR
-        return render(request, 'pantry/home.html', context)
-    if not time_error:
-        context['matches'] = recommend(items, blocked, max_minutes, mode)
-        if mode != MODE_EXTRA and items:
-            context['extra_count'] = len(recommend(items, blocked, max_minutes, MODE_EXTRA)) - len(context['matches'])
-    if 'X-Pantry-Version' in request.headers:
+        return render(request, 'pantry/home.html', context, status=503)
+    if polling:
         fragments = {part: render_to_string(f'pantry/_{part}.html', context)
                      for part in ('pantry_stats', 'pantry_items', 'pantry_matches')}
         return JsonResponse({'version': version, 'owner': request.user.pk, 'fragments': fragments})
@@ -537,11 +544,10 @@ def scan_item(request):
     })
 
 
+@never_cache
 @login_required
 def recipe_box(request):
     return render(request, 'pantry/recipe_box.html', {
-        'teammates': get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk)
-                        .order_by('username').values_list('username', flat=True) if settings.SHARED_DEMO else [],
         'history': SavedRecipe.objects.filter(owner=request.user),
         'inbox': request.user.received_recipes.select_related('sender'),
         'sent': request.user.sent_recipes.select_related('recipient'),

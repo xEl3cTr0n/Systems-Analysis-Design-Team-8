@@ -31,7 +31,7 @@
           <p class="ingredient-line">{% for name in r.have %}<span>{{ name }}</span>{% endfor %}{% for name in r.extra %}<span class="missing-buy">{{ name }}</span>{% endfor %}</p>
           {% if r.extra %}<p class="item-meta">To buy: <strong>{{ r.extra|join:", " }}</strong></p>{% endif %}
           {% if r.source_name or r.source_url %}<p class="item-meta">Source: {% if r.source_url %}<a href="{{ r.source_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ r.source_name|default:r.source_url }} ↗</a>{% else %}{{ r.source_name }}{% endif %}</p>{% endif %}
-          <details><summary>Cooking instructions</summary>{% include 'pantry/_cooking_steps.html' with steps=r.steps only %}</details>
+          <details><summary>Cooking instructions<span class="visually-hidden"> for {{ r.title }}</span></summary>{% include 'pantry/_cooking_steps.html' with steps=r.steps only %}</details>
         </article>
         {% endfor %}
         {% if m.sources %}
@@ -100,7 +100,7 @@
   var box = document.getElementById('id_message');
   if (!box) return;
   box.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); box.form.requestSubmit(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); box.form.requestSubmit(); }
   });
   var latest = document.getElementById('latest');
   if (latest && location.hash === '#latest') latest.scrollIntoView({block: 'start'});

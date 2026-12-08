@@ -27,6 +27,8 @@ class TypoSuggestionTests(TestCase):
         self.assertEqual(r.context['form'].suggestion, 'spinach')
         self.assertContains(r, 'Did you mean')
         self.assertContains(r, 'Use "spinach"')
+        self.assertContains(r, 'id="id_display_name_error"', count=1)
+        self.assertContains(r, 'aria-describedby="id_display_name_error"')
         self.assertFalse(PantryItem.objects.exists())
 
     def test_use_suggestion_saves_standard_label(self):

@@ -4,6 +4,21 @@
     <span class="step-index" aria-hidden="true">{{ forloop.counter }}</span>
     <div class="step-content">
       <p>{{ step }}</p>
+      {% if forloop.counter == guidance.step %}
+      <div class="cooking-cue{% if guidance.visual %} with-visual{% endif %}">
+        {% if guidance.visual %}
+        <div class="cook-visual {{ guidance.visual }}" aria-hidden="true">
+          <span class="cook-pan"><span class="cook-food"></span></span>
+          <span class="cook-utensil">{% if guidance.visual == 'stir' %}🥄{% endif %}</span><span class="cook-motion">↻</span>
+        </div>
+        {% endif %}
+        <div>
+          <p class="cook-action">{{ guidance.action }}</p>
+          <p class="cook-detail"><strong>Utensil</strong> · {{ guidance.utensil }}</p>
+          <p class="cook-detail">{{ guidance.tip }}</p>
+        </div>
+      </div>
+      {% endif %}
       <label class="step-check"><input type="checkbox"> Mark step {{ forloop.counter }} done</label>
     </div>
   </li>

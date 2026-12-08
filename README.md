@@ -130,3 +130,22 @@ In Preferences, choose **Invite a teammate** to get a seven-day sign-up link.
 Each invited teammate chooses their own username and password. An email is optional.
 Personal accounts have separate pantries, permissions and recipe boxes. Teammates can
 delete their own accounts. The original shared demo account is protected from deletion.
+
+### Preview and release
+
+The current hosted team site is [pantrypal-team8.vercel.app](https://pantrypal-team8.vercel.app/).
+Vercel serves the production deployment from `main`. A PR targeting
+`codex/vercel-demo` is for review. Getting those changes onto the public site
+requires promoting the reviewed changes to the production branch.
+
+In the Vercel project, configure `DATABASE_URL`, `DJANGO_SECRET_KEY` and
+`PANTRYPAL_DEMO_PASSWORD` for the **Preview** environment before building a PR.
+Use a separate PostgreSQL database and credentials for Preview. The build runs
+Django migrations and checks the hosted account against the configured database.
+Leave real AI providers disabled in Preview unless the team has configured
+and approved them for that environment.
+
+Open the Vercel status on the PR to inspect a failed deployment. The project
+team can view the failure details in Vercel or run `vercel inspect <deployment-id> --logs`
+from an authenticated Vercel CLI. Keep credentials and sensitive log values
+in the deployment environment.

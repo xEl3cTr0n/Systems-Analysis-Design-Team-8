@@ -16,6 +16,7 @@
   {% if pantry_error %}
   <section class="card panel"><p class="errors" role="alert">{{ pantry_error }}</p><a class="button secondary" href="{% url 'home' %}">Try again</a></section>
   {% else %}
+  <p class="pantry-sync-status" id="pantry-sync-status" role="status"></p>
   <div id="pantry_stats" data-version="{{ pantry_version }}" data-owner="{{ user.pk }}">{% include 'pantry/_pantry_stats.html' %}</div>
   <section class="card panel" id="pantry" aria-labelledby="inventory-title">
     <div class="panel-heading"><h2 id="inventory-title" tabindex="-1">Ingredients</h2></div>

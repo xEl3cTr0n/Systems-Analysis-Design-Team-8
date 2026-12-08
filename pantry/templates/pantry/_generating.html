@@ -1,8 +1,8 @@
 <dialog class="overlay-card card" id="generating" aria-labelledby="generating-title" aria-describedby="generating-help">
   <div class="spinner" aria-hidden="true"></div>
   <h2 id="generating-title">{{ label|default:"Generating…" }}</h2>
-  <p class="muted" id="generating-help">This can take up to 30 seconds.</p>
-  <button class="button secondary full" type="button" id="cancel-generate" autofocus>Cancel</button>
+  <p class="muted" id="generating-help">This can take up to 30 seconds. The request may still finish if you stop waiting.</p>
+  <button class="button secondary full" type="button" id="cancel-generate" autofocus>Stop waiting</button>
 </dialog>
 <script>
 (() => {

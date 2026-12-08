@@ -5,7 +5,7 @@
   <label for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}
   {% if field.help_text %}<div class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
-  {% if field.errors %}<div class="errors" id="{{ field.auto_id }}_error" role="alert">{{ field.errors }}</div>{% endif %}
+  {% if field.errors %}<div class="errors" role="alert">{{ field.errors }}</div>{% endif %}
   {% if ingredient_picker and field.name == 'display_name' %}
     <div class="ingredient-picker" id="ingredient-picker" hidden>
       <p class="help" id="ingredient-picker-help">Search the catalog or type your own ingredient.</p>

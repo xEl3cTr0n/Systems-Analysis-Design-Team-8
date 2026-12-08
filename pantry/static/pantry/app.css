@@ -227,15 +227,17 @@ summary { display: list-item; color: var(--green); font-weight: 750; cursor: poi
 .recipe-match:has(.cook-guide[open]) { grid-column: 1 / -1; }
 .cook-guide { border-top: 1px solid var(--line); margin-top: .75rem; }
 .cooking-cue {
-  display: grid;
-  grid-template-columns: minmax(68px, 6rem) minmax(0, 1fr);
-  align-items: center;
-  gap: .75rem;
   padding: .65rem;
   margin: .15rem 0 .75rem;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--leaf);
+}
+.cooking-cue.with-visual {
+  display: grid;
+  grid-template-columns: clamp(54px, 18vw, 6rem) minmax(0, 1fr);
+  align-items: center;
+  gap: .65rem;
 }
 .cook-visual {
   position: relative;
@@ -282,13 +284,26 @@ summary { display: list-item; color: var(--green); font-weight: 750; cursor: poi
   transform: rotate(-32deg);
   transform-origin: 50% 90%;
 }
+.fold .cook-utensil { width: 7px; height: 36px; left: 53%; top: 6px; border-radius: 4px; background: #67554b; }
+.fold .cook-utensil::after {
+  content: "";
+  position: absolute;
+  bottom: -10px;
+  left: -6px;
+  width: 19px;
+  height: 15px;
+  border-radius: 3px 3px 6px 6px;
+  background: #a13f36;
+}
 .cook-motion { position: absolute; right: 8px; top: 7px; color: var(--green); font-size: 1.3rem; font-weight: 750; }
 .cook-action { margin-bottom: .15rem; color: var(--green-dark); font-weight: 750; }
 .cook-detail { margin: .15rem 0; color: var(--muted); font-size: .875rem; }
 @media (prefers-reduced-motion: no-preference) {
-  .cook-guide[open] .cook-utensil { animation: stir-pan 1.8s ease-in-out 2; }
+  .cook-guide[open] .stir .cook-utensil { animation: stir-pan 1.8s ease-in-out 2; }
+  .cook-guide[open] .fold .cook-utensil { animation: lift-spatula 1.8s ease-in-out 2; }
   .cook-guide[open] .cook-motion { animation: motion-pulse 1.8s ease-in-out 2; }
 }
+@keyframes lift-spatula { 50% { transform: rotate(15deg) translate(-4px, -5px); } }
 @keyframes stir-pan { 50% { transform: rotate(-10deg) translate(-8px, 4px); } }
 @keyframes motion-pulse { 50% { transform: rotate(10deg) scale(1.08); } }
 
@@ -307,6 +322,14 @@ summary { display: list-item; color: var(--green); font-weight: 750; cursor: poi
 .notice, .notice-soft { margin-bottom: 1rem; padding: .7rem .9rem; border-radius: 10px; background: var(--leaf); color: var(--green-dark); }
 .notice-error, .errors { color: var(--danger); }
 .notice-error { background: var(--danger-bg); }
+.pantry-sync-status { margin: 0; }
+.pantry-sync-status:not(:empty) {
+  background: var(--gold-bg);
+  color: var(--gold);
+  margin-bottom: .75rem;
+  padding: .65rem .85rem;
+  border-radius: 8px;
+}
 .errors { margin-top: .35rem; }
 .errors ul, .help ul { margin: .25rem 0; padding-left: 1.3rem; }
 .empty { border: 1px dashed var(--control-line); border-radius: 10px; padding: 1.1rem; background: #f7f8f2; }

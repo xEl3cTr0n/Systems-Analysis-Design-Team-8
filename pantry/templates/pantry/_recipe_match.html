@@ -17,20 +17,11 @@
   {% if match.optional_other %}<p class="item-meta">Optional extras · {{ match.optional_other|join:", " }}</p>{% endif %}
   {% if match.skipped %}<p class="item-meta">Excluded · {{ match.skipped|join:", " }}</p>{% endif %}
   <details class="cook-guide" data-recipe-id="{{ match.recipe.pk }}">
-    <summary>Cooking instructions</summary>
-    {% if match.cooking %}
-    <div class="cooking-cue">
-      <div class="cook-visual {{ match.cooking.visual }}" aria-hidden="true">
-        <span class="cook-pan"><span class="cook-food"></span></span>
-        <span class="cook-utensil">🥄</span><span class="cook-motion">↻</span>
-      </div>
-      <div>
-        <p class="cook-action">{{ match.cooking.action }}</p>
-        <p class="cook-detail"><strong>Utensil</strong> · {{ match.cooking.utensil }}</p>
-        <p class="cook-detail">{{ match.cooking.cue }}</p>
-      </div>
-    </div>
+    <summary>Cooking instructions<span class="visually-hidden"> for {{ match.recipe.title }}</span></summary>
+    {% if match.cooking_steps %}
+    {% include 'pantry/_cooking_steps.html' with steps=match.cooking_steps guidance=match.guidance only %}
+    {% else %}
+    <p class="notice-soft">We don’t have cooking instructions that account for your current exclusions.</p>
     {% endif %}
-    {% include 'pantry/_cooking_steps.html' with steps=match.recipe.steps only %}
   </details>
 </article>
