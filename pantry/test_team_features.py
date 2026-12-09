@@ -59,11 +59,15 @@ class TeamFeatureTests(TestCase):
         self.assertNotIn('fragments', response.json())
         self.assertIn('no-store', response['Cache-Control'])
 
-    def test_recipe_box_does_not_list_other_accounts(self):
+    def test_hosted_recipe_box_suggests_active_teammates(self):
         SavedRecipe.remember(self.sender, [{'title': 'My meal'}])
+        User.objects.filter(pk=self.third.pk).update(is_active=False)
         response = self.client.get(reverse('recipe_box'))
         self.assertContains(response, 'Send recipe')
-        self.assertNotContains(response, f'<option value="{self.recipient.username}">')
+        self.assertContains(response, 'list="teammates"')
+        self.assertContains(response, f'<option value="{self.recipient.username}">')
+        self.assertNotContains(response, f'<option value="{self.sender.username}">')
+        self.assertNotContains(response, f'<option value="{self.third.username}">')
         self.assertIn('no-store', response['Cache-Control'])
 
     def test_generation_and_assistant_history_survives_new_session(self):

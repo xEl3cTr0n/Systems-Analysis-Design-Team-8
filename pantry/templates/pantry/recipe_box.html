@@ -6,13 +6,14 @@
   <p class="muted">Teammates can send recipes to <strong>{{ user.username }}</strong>.</p>
   <div class="actions"><a class="button secondary" href="#history">My recipes</a><a class="button secondary" href="#inbox">Inbox</a><a class="button secondary" href="#sent">Sent</a></div>
   <h2 id="history">My last five AI recipes</h2>
+  <datalist id="teammates">{% for name in teammates %}<option value="{{ name }}"></option>{% endfor %}</datalist>
   {% for saved in history %}
   <article class="recipe">
     {% include 'pantry/_saved_card.html' with recipe=saved.data only %}
     <form method="post" action="{% url 'share_recipe' saved.pk %}" class="share-form">
       {% csrf_token %}
       <label for="recipient-{{ saved.pk }}">Send to teammate</label>
-      <div class="filter-row"><input id="recipient-{{ saved.pk }}" name="recipient" placeholder="Exact teammate username" maxlength="150" autocapitalize="none" required><button class="button primary" type="submit">Send recipe</button></div>
+      <div class="filter-row"><input id="recipient-{{ saved.pk }}" name="recipient" list="teammates" placeholder="Teammate username" maxlength="150" autocapitalize="none" required><button class="button primary" type="submit">Send recipe</button></div>
     </form>
   </article>
   {% empty %}<p class="muted">Generate a recipe or ask the recipe assistant for one. Your latest five appear here.</p>{% endfor %}

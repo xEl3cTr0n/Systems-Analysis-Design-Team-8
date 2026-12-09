@@ -548,6 +548,11 @@ def scan_item(request):
 @login_required
 def recipe_box(request):
     return render(request, 'pantry/recipe_box.html', {
+        'teammates': (
+            get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk)
+            .order_by('username').values_list('username', flat=True)
+            if settings.SHARED_DEMO else []
+        ),
         'history': SavedRecipe.objects.filter(owner=request.user),
         'inbox': request.user.received_recipes.select_related('sender'),
         'sent': request.user.sent_recipes.select_related('recipient'),
