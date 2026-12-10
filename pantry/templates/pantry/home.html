@@ -1,5 +1,5 @@
 {% extends 'pantry/base.html' %}
-{% load static %}
+{% load static pantry_ui %}
 {% block content %}
 <div class="intro">
   <div>
@@ -8,8 +8,8 @@
     <p class="muted">Keep track of what you have, and find a meal that fits.</p>
   </div>
   <div class="intro-actions">
-    {% if ai_enabled %}<a class="button secondary" href="{% url 'scan_item' %}"><span aria-hidden="true">📷</span> Scan item</a>{% endif %}
-    <a class="button primary" href="{% url 'add_item' %}"><span aria-hidden="true">＋</span> Add ingredient</a>
+    {% if ai_enabled %}<a class="button secondary" href="{% url 'scan_item' %}">{% icon 'camera' %} Scan item</a>{% endif %}
+    <a class="button primary" href="{% url 'add_item' %}">{% icon 'plus' %} Add ingredient</a>
   </div>
 </div>
 
@@ -17,12 +17,13 @@
 <section class="card panel"><p class="errors" role="alert">{{ pantry_error }}</p><a class="button secondary" href="{% url 'home' %}">Try again</a></section>
 {% else %}
 <div id="pantry_stats" data-version="{{ pantry_version }}" data-owner="{{ user.pk }}">{% include 'pantry/_pantry_stats.html' %}</div>
-<div class="columns">
+<div class="columns" id="columns">
   <section class="card panel" id="pantry">
     <div class="panel-heading">
       <div><p class="eyebrow">YOUR INGREDIENTS</p><h2>My pantry</h2><p class="muted">Your saved ingredients, all in one place.</p></div>
-      <a class="button secondary compact" href="{% url 'add_item' %}">＋ Add</a>
+      <a class="button secondary compact" href="{% url 'add_item' %}">{% icon 'plus' 16 %} Add</a>
     </div>
+    <a class="fab" href="{% url 'add_item' %}" aria-label="Add ingredient">{% icon 'plus' 28 %}</a>
 <div id="pantry_items">{% include 'pantry/_pantry_items.html' %}</div>
   </section>
 
@@ -56,10 +57,10 @@
         <label for="ai-time">Time limit <span>(optional, 1–120 minutes)</span></label>
         <div class="filter-row">
           <input id="ai-time" name="time" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="Any time" value="{{ time }}">
-          <button class="button primary" type="submit">Generate</button>
+          <button class="button primary" type="submit">{% icon 'sparkles' %} Generate</button>
         </div>
       </form>
-      <a class="chat-cta" href="{% url 'chef' %}"><strong>Chat with the recipe assistant →</strong><span>Tell it what you have, ask for something specific, or have it find recipes online.</span></a>
+      <a class="chat-cta" href="{% url 'chef' %}"><strong>{% icon 'message-circle' %} Chat with the recipe assistant →</strong><span>Tell it what you have, ask for something specific, or have it find recipes online.</span></a>
     </section>
     {% endif %}
   </div>
@@ -69,4 +70,28 @@
 {% include 'pantry/_generating.html' %}
 {% endblock %}
 
-{% block scripts %}<script defer src="{% static 'pantry/live-pantry.js' %}"></script>{% endblock %}
+{% block scripts %}
+<script defer src="{% static 'pantry/live-pantry.js' %}"></script>
+<script>
+// Phones show one column at a time: "Pantry" or "Meals", picked by the URL hash (#pantry, #recipes, #ai).
+(function () {
+  var columns = document.getElementById('columns');
+  if (!columns) return;
+  var phone = window.matchMedia('(max-width: 760px)');
+  function show() {
+    var view = /^#(recipes|ai)$/.test(location.hash) ? 'meals' : 'pantry';
+    columns.dataset.view = view;
+    document.querySelectorAll('.bottom-nav [data-tab]').forEach(function (link) {
+      var on = link.dataset.tab === view;
+      if (on) { link.setAttribute('aria-current', 'page'); link.dataset.current = 'true'; }
+      else { link.removeAttribute('aria-current'); delete link.dataset.current; }
+    });
+  }
+  show();
+  window.addEventListener('hashchange', function () {
+    show();
+    if (phone.matches) window.scrollTo({top: 0});
+  });
+})();
+</script>
+{% endblock %}

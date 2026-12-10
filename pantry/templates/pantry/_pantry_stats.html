@@ -1,5 +1,5 @@
-<div class="stats" aria-label="Pantry summary">
-  <div class="stat"><span>Pantry items</span><strong>{{ items|length }}</strong></div>
-  <div class="stat"><span>Use soon</span><strong>{{ soon_count }}</strong></div>
-  <div class="stat"><span>Meal matches</span><strong>{{ matches|length }}</strong></div>
+{% load pantry_ui %}<div class="stats" aria-label="Pantry summary">
+  <div class="stat"><div class="stat-icon">{% icon 'carrot' 22 %}</div><span>Pantry items</span><strong>{{ items|length }}</strong></div>
+  <div class="stat soon"><div class="stat-icon">{% icon 'calendar-clock' 22 %}</div><span>Use soon</span><strong>{{ soon_count|default:0 }}</strong></div>
+  <div class="stat meals"><div class="stat-icon">{% icon 'utensils' 22 %}</div><span>Meal matches</span><strong>{{ matches|length }}</strong></div>
 </div>

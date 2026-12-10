@@ -1,4 +1,5 @@
 {% extends 'pantry/base.html' %}
+{% load pantry_ui %}
 {% block title %}Preferences · PantryPal{% endblock %}
 {% block content %}
 <section class="form-card card">
@@ -33,9 +34,12 @@
   {% endif %}
 
   <hr>
-  <h2>Team account</h2>
+  <h2 id="account">Team account</h2>
   <p>Signed in as <strong>{{ user.username }}</strong>. Teammates can send recipes to this username.</p>
-  <a class="button secondary" href="{% url 'team_invite' %}">Invite a teammate</a>
+  <div class="actions">
+    <a class="button secondary" href="{% url 'team_invite' %}">{% icon 'user-round-plus' %} Invite a teammate</a>
+    <a class="button secondary" href="{% url 'recipe_box' %}">{% icon 'book-heart' %} Recipe box</a>
+  </div>
   {% if not SHARED_DEMO or user.username != 'pantrydemo' %}
   <hr>
   <p class="muted">You can also remove your account and saved pantry data.</p>

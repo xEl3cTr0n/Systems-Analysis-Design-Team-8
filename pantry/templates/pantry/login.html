@@ -1,1 +1,28 @@
-{% extends 'pantry/base.html' %}{% block title %}Sign in · PantryPal{% endblock %}{% block content %}<section class="auth card"><p class="eyebrow">YOUR KITCHEN, SIMPLIFIED</p><h1>Welcome back.</h1><p class="muted">Sign in to see your pantry and meal ideas.</p><form method="post">{% csrf_token %}{% include 'pantry/form_fields.html' %}<button class="button primary full" type="submit">Sign in</button></form>{% if SHARED_DEMO %}<p class="form-footer">New teammate? Open the invite link from your team to create an account.</p>{% else %}<p class="form-footer">New here? <a href="{% url 'signup' %}">Create an account</a></p>{% endif %}</section>{% endblock %}
+{% extends 'pantry/base.html' %}
+{% block title %}Sign in · PantryPal{% endblock %}
+{% block content %}
+<div class="welcome">
+  <div>
+    <p class="eyebrow">YOUR KITCHEN, SIMPLIFIED</p>
+    <h1>Cook what you've <em>already got.</em></h1>
+    <p class="muted">Keep track of what's in your kitchen and find a meal that fits before anything goes to waste.</p>
+    <ul class="perks">
+      <li><span aria-hidden="true">🥕</span> A pantry that reminds you what to use soon</li>
+      <li><span aria-hidden="true">🍳</span> Recipes matched to the ingredients you have</li>
+      {% if AI_ENABLED %}<li><span aria-hidden="true">✨</span> AI meal ideas and a recipe chat</li>
+      <li><span aria-hidden="true">📷</span> Add items by snapping a photo</li>{% endif %}
+      <li><span aria-hidden="true">📬</span> A recipe box to share meals with teammates</li>
+    </ul>
+  </div>
+  <section class="auth card">
+    <h2>Welcome back.</h2>
+    <p class="muted">Sign in to see your pantry and meal ideas.</p>
+    <form method="post">
+      {% csrf_token %}
+      {% include 'pantry/form_fields.html' %}
+      <button class="button primary full" type="submit">Sign in</button>
+    </form>
+    {% if SHARED_DEMO %}<p class="form-footer">New teammate? Open the invite link from your team to create an account.</p>{% else %}<p class="form-footer">New here? <a href="{% url 'signup' %}">Create an account</a></p>{% endif %}
+  </section>
+</div>
+{% endblock %}

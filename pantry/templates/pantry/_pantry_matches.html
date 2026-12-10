@@ -3,14 +3,15 @@
         <a href="{% url 'preferences' %}">Edit</a>
       </div>
       {% if exclusion_error %}<p class="errors" role="alert">{{ exclusion_error }}</p>{% endif %}
-      {% for match in matches %}
-        {% include 'pantry/_recipe_match.html' %}
-      {% empty %}
+      {% if matches %}
+      <div class="recipe-list">{% for match in matches %}{% include 'pantry/_recipe_match.html' %}{% endfor %}</div>
+      {% else %}
       <div class="empty">
+        <div class="empty-art" aria-hidden="true">🍳</div>
         <strong>{% if exclusion_error %}Recipes are paused.{% elif time_error %}Check your time filter.{% elif not items %}Let's fill your pantry first.{% else %}No matches yet.{% endif %}</strong>
         <p>{% if not items %}Add ingredients to find sample meals.{% elif mode == 'have' %}Try allowing extra ingredients, adding ingredients, or changing your filters.{% else %}Try adding ingredients or changing your filters.{% endif %}</p>
       </div>
-      {% endfor %}
+      {% endif %}
       {% if extra_count > 0 %}
       <p class="hint"><a href="?mode=extra{% if time and not time_error %}&amp;time={{ time|urlencode }}{% endif %}#recipes">{{ extra_count }} more idea{{ extra_count|pluralize }} if you're happy to buy an ingredient or two →</a></p>
       {% endif %}

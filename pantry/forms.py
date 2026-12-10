@@ -56,6 +56,7 @@ class ItemForm(forms.ModelForm):
             'display_name': forms.TextInput(attrs={
                 'placeholder': 'e.g. chickpeas', 'autocomplete': 'off', 'list': 'ingredient-catalog',
             }),
+            'storage_location': forms.RadioSelect,
             'expiration_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
         }
 
