@@ -1,4 +1,5 @@
 {% extends 'pantry/base.html' %}
+{% load pantry_ui %}
 {% block title %}Generated recipe · PantryPal{% endblock %}
 {% block content %}
 <section class="form-card card wide">
@@ -25,8 +26,8 @@
   {% if kind != 'input' %}
   <form class="js-generate actions" method="post" action="{% url 'generate_recipe' %}">
     {% csrf_token %}<input type="hidden" name="time" value="{{ time }}"><input type="hidden" name="mode" value="{{ mode }}">
-    <button class="button {% if kind == 'ok' %}secondary{% else %}primary{% endif %}" type="submit">{% if kind == 'ok' %}Generate another{% else %}Try again{% endif %}</button>
-    <a class="button secondary" href="{% url 'chef' %}">Open recipe chat</a>
+    <button class="button {% if kind == 'ok' %}secondary{% else %}primary{% endif %}" type="submit">{% icon 'sparkles' %} {% if kind == 'ok' %}Generate another{% else %}Try again{% endif %}</button>
+    <a class="button secondary" href="{% url 'chef' %}">{% icon 'message-circle' %} Open recipe chat</a>
   </form>
   {% endif %}
 

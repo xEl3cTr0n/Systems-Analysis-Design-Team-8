@@ -65,6 +65,14 @@ class Match:
         return self.reviewed_source.get('guidance')
 
     @property
+    def have_count(self):
+        return len(self.required) - len(self.missing)
+
+    @property
+    def have_percent(self):
+        return round(100 * self.have_count / len(self.required)) if self.required else 0
+
+    @property
     def rank(self):
         # Fewest extras first, then use up food that needs using, then fuller and quicker meals.
         return (len(self.missing), -len(self.uses_soon), -len(self.optional_have),

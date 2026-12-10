@@ -1,4 +1,5 @@
 {% extends 'pantry/base.html' %}
+{% load pantry_ui %}
 {% block title %}Recipe chat · PantryPal{% endblock %}
 {% block content %}
 <section class="card chat-card">
@@ -24,7 +25,7 @@
           <div class="recipe-header">
             <div>
               <h3>{{ r.title }}</h3>
-              <p class="item-meta">{{ r.est_cook_minutes }} min{% if r.effort_level %} · {{ r.effort_level|capfirst }} effort{% endif %}{% if r.cleanup_level %} · {{ r.cleanup_level|capfirst }} cleanup{% endif %}</p>
+              <p class="recipe-facts"><span>{% icon 'clock' 15 %} {{ r.est_cook_minutes }} min</span>{% if r.effort_level %}<span>{% icon 'chef-hat' 15 %} {{ r.effort_level|capfirst }} effort</span>{% endif %}{% if r.cleanup_level %}<span>{% icon 'sparkles' 15 %} {{ r.cleanup_level|capfirst }} cleanup</span>{% endif %}</p>
             </div>
             {% if r.origin == 'online' %}<span class="recipe-tag web-tag">Found online</span>{% else %}<span class="recipe-tag ai-tag">AI-generated</span>{% endif %}
           </div>
@@ -48,6 +49,7 @@
     </div>
     {% empty %}
     <div class="empty chat-empty">
+      <div class="empty-art" aria-hidden="true">🧑‍🍳</div>
       <strong>Start with what's in your kitchen.</strong>
       <p>Try "I have eggs, rice and spinach" or "something warm with chickpeas in 20 minutes".</p>
     </div>
@@ -87,7 +89,7 @@
     <label class="visually-hidden" for="{{ form.message.id_for_label }}">Message</label>
     <div class="composer-input">
       {{ form.message }}
-      <button class="button primary" type="submit">Send</button>
+      <button class="button primary" type="submit">{% icon 'send' %} Send</button>
     </div>
     {% if form.message.errors %}<div class="errors" role="alert">{{ form.message.errors }}</div>{% endif %}
   </form>

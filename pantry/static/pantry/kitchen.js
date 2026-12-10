@@ -18,16 +18,15 @@
       ? 'Find a meal that fits your ingredients and your evening.'
       : 'See what you have and what to use next.';
     for (const link of links) {
-      if (link.dataset.kitchenNav === section) {
-        link.setAttribute('aria-current', 'location');
-      } else {
-        link.removeAttribute('aria-current');
-      }
+      const current = link.dataset.kitchenNav === section;
+      link.toggleAttribute('data-current', current);
+      if (current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
     }
   }
 
   for (const link of links) {
-    link.href = `#${link.dataset.kitchenNav}`;
+    link.hash = link.dataset.kitchenNav;
     link.addEventListener('click', event => {
       if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();

@@ -1,6 +1,14 @@
-{% if form.non_field_errors %}<div class="errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+{% load pantry_ui %}{% if form.non_field_errors %}<div class="errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 {% for field in form.hidden_fields %}{{ field }}{% endfor %}
 {% for field in form.visible_fields %}
+{% if field.widget_type == 'radioselect' %}
+<fieldset class="segmented form-field">
+  <legend>{{ field.label }}</legend>
+  {% for radio in field %}<label>{{ radio.tag }}<span>{% if field.name == 'storage_location' %}<span aria-hidden="true">{{ radio.data.value|location_icon }}</span> {% endif %}{{ radio.choice_label }}</span></label>{% endfor %}
+  {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+  {% if field.errors %}<div class="errors" role="alert">{{ field.errors }}</div>{% endif %}
+</fieldset>
+{% else %}
 <div class="form-field">
   <label for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}
@@ -19,4 +27,5 @@
     </div>
   {% endif %}
 </div>
+{% endif %}
 {% endfor %}

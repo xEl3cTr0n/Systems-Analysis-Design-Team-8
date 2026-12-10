@@ -55,6 +55,15 @@ Run the automated checks with `python manage.py test`.
 - **Inventory reads** wait up to 5 s and retry once. If the read still fails, the page shows "We couldn't load your pantry. Try again."
 - **Logging.** Provider status codes, timeouts, rejections and database errors are logged to the console (`pantry` logger).
 
+## Look and feel
+
+The interface uses the "fresh market" design from the team's Lovable prototype: leafy green on warm cream, tomato accents, and mustard for "use soon". All of it lives in `pantry/static/pantry/app.css` (colour tokens at the top) and works without a build step.
+
+- Fraunces (headings) and DM Sans (text) load from Google Fonts. Offline, the app falls back to system fonts.
+- Icons are inline [Lucide](https://lucide.dev) SVGs (ISC License), added with `{% load pantry_ui %}{% icon 'carrot' %}`. Food pictures beside pantry items are chosen from the item name and are decoration only.
+- Pantry items are tinted mustard when they should be used soon and tomato when the entered date has passed. Recipe cards show a "You have X of Y" bar.
+- On phones, the bottom tab bar (Pantry, Meals, Chat, Box, More) shows one column of the pantry page at a time, and a floating + button adds an ingredient. The account menu (top right) holds invite, account settings and sign out.
+
 ## AI providers
 
 Set `PANTRYPAL_AI_PROVIDER` before starting the server. To use Gemini:

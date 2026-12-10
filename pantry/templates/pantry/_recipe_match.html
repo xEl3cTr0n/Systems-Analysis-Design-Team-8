@@ -1,21 +1,28 @@
-<article class="recipe recipe-match">
-  <div class="recipe-meta">
-    <span class="recipe-time">{{ match.recipe.est_cook_minutes }} min</span>
-    {% if match.missing %}<span class="recipe-tag muted-tag">Need {{ match.missing|length }} more</span>
-    {% elif match.uses_soon %}<span class="recipe-tag soon-tag">Uses {{ match.uses_soon|join:", " }}</span>
-    {% else %}<span class="recipe-tag">Pantry match</span>{% endif %}
+{% load pantry_ui %}<article class="recipe recipe-match">
+  <div class="recipe-header">
+    <div>
+      <h3>{{ match.recipe.title }}</h3>
+      <p class="recipe-facts">
+        <span>{% icon 'clock' 15 %} {{ match.recipe.est_cook_minutes }} min</span>
+        {% if match.recipe.effort_level %}<span>{% icon 'chef-hat' 15 %} {{ match.recipe.get_effort_level_display }}</span>{% endif %}
+        {% if match.recipe.cleanup_level %}<span>{% icon 'sparkles' 15 %} {{ match.recipe.get_cleanup_level_display }}</span>{% endif %}
+      </p>
+    </div>
+    {% if match.missing %}<span class="recipe-tag muted-tag">Need {{ match.missing|length }} more</span>{% elif match.uses_soon %}<span class="recipe-tag soon-tag">Uses {{ match.uses_soon|join:", " }}</span>{% else %}<span class="recipe-tag">Pantry match</span>{% endif %}
   </div>
-  <h3>{{ match.recipe.title }}</h3>
-  {% if match.recipe.effort_level or match.recipe.cleanup_level %}
-  <p class="item-meta">{{ match.recipe.get_effort_level_display }}{% if match.recipe.effort_level and match.recipe.cleanup_level %} · {% endif %}{{ match.recipe.get_cleanup_level_display }}</p>
+  {% if match.required %}
+  <div class="have">
+    <div class="have-label"><span>You have {{ match.have_count }} of {{ match.required|length }}</span></div>
+    <div class="have-bar{% if match.missing %} partial{% endif %}" aria-hidden="true"><span style="width: {{ match.have_percent }}%"></span></div>
+  </div>
   {% endif %}
   <p class="ingredient-line">
     {% for name in match.required %}<span{% if name in match.missing %} class="missing"{% endif %}>{{ name }}</span>{% endfor %}
-    {% for name in match.optional_have %}<span class="optional">Optional {{ name }}</span>{% endfor %}
+    {% for name in match.optional_have %}<span class="optional">+ {{ name }}</span>{% endfor %}
   </p>
   {% if match.missing %}<p class="item-meta">To buy: <strong>{{ match.missing|join:", " }}</strong></p>{% endif %}
-  {% if match.optional_other %}<p class="item-meta">Optional extras · {{ match.optional_other|join:", " }}</p>{% endif %}
-  {% if match.skipped %}<p class="item-meta">Excluded · {{ match.skipped|join:", " }}</p>{% endif %}
+  {% if match.optional_other %}<p class="item-meta">Optional extras: {{ match.optional_other|join:", " }}</p>{% endif %}
+  {% if match.skipped %}<p class="item-meta">Leave out: {{ match.skipped|join:", " }} (excluded)</p>{% endif %}
   <details class="cook-guide" data-recipe-id="{{ match.recipe.pk }}">
     <summary>Cooking instructions<span class="visually-hidden"> for {{ match.recipe.title }}</span></summary>
     {% if match.cooking_steps %}
