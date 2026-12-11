@@ -1,10 +1,12 @@
 {% extends 'pantry/base.html' %}
+{% load pantry_ui %}
 {% block title %}Recipe box · PantryPal{% endblock %}
 {% block content %}
 <section class="form-card card wide">
+  <p class="eyebrow">SAVED AND SHARED</p>
   <h1>Recipe box</h1>
   <p class="muted">Teammates can send recipes to <strong>{{ user.username }}</strong>.</p>
-  <div class="actions"><a class="button secondary" href="#history">My recipes</a><a class="button secondary" href="#inbox">Inbox</a><a class="button secondary" href="#sent">Sent</a></div>
+  <div class="actions"><a class="button secondary" href="#history">{% icon 'book-heart' %} My recipes</a><a class="button secondary" href="#inbox">{% icon 'inbox' %} Inbox</a><a class="button secondary" href="#sent">{% icon 'send' %} Sent</a></div>
   <h2 id="history">My last five AI recipes</h2>
   <datalist id="teammates">{% for name in teammates %}<option value="{{ name }}"></option>{% endfor %}</datalist>
   {% for saved in history %}
@@ -13,17 +15,17 @@
     <form method="post" action="{% url 'share_recipe' saved.pk %}" class="share-form">
       {% csrf_token %}
       <label for="recipient-{{ saved.pk }}">Send to teammate</label>
-      <div class="filter-row"><input id="recipient-{{ saved.pk }}" name="recipient" list="teammates" placeholder="Teammate username" maxlength="150" autocapitalize="none" required><button class="button primary" type="submit">Send recipe</button></div>
+      <div class="filter-row"><input id="recipient-{{ saved.pk }}" name="recipient" list="teammates" placeholder="Teammate username" maxlength="150" autocapitalize="none" required><button class="button primary" type="submit">{% icon 'send' %} Send recipe</button></div>
     </form>
   </article>
-  {% empty %}<p class="muted">Generate a recipe or ask the recipe assistant for one. Your latest five appear here.</p>{% endfor %}
+  {% empty %}<div class="empty"><div class="empty-art" aria-hidden="true">📖</div><strong>No saved recipes yet.</strong><p>Generate a recipe or ask the recipe assistant for one. Your latest five appear here.</p></div>{% endfor %}
   <h2 id="inbox">Inbox</h2>
   {% for delivery in inbox %}
   <article class="recipe">
     <p class="item-meta">From <strong>{{ delivery.sender.username }}</strong> · {{ delivery.created_at|date:"M j, Y" }}</p>
     {% include 'pantry/_saved_card.html' with recipe=delivery.data only %}
   </article>
-  {% empty %}<p class="muted">Recipes your teammates send will appear here.</p>{% endfor %}
+  {% empty %}<div class="empty"><div class="empty-art" aria-hidden="true">📬</div><p>Recipes your teammates send will appear here.</p></div>{% endfor %}
   <h2 id="sent">Sent</h2>
   {% for delivery in sent %}
   <article class="recipe">

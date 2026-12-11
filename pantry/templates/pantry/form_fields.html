@@ -1,10 +1,31 @@
-{% if form.non_field_errors %}<div class="errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+{% load pantry_ui %}{% if form.non_field_errors %}<div class="errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 {% for field in form.hidden_fields %}{{ field }}{% endfor %}
 {% for field in form.visible_fields %}
+{% if field.widget_type == 'radioselect' %}
+<fieldset class="segmented form-field">
+  <legend>{{ field.label }}</legend>
+  {% for radio in field %}<label>{{ radio.tag }}<span>{% if field.name == 'storage_location' %}<span aria-hidden="true">{{ radio.data.value|location_icon }}</span> {% endif %}{{ radio.choice_label }}</span></label>{% endfor %}
+  {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+  {% if field.errors %}<div class="errors" role="alert">{{ field.errors }}</div>{% endif %}
+</fieldset>
+{% else %}
 <div class="form-field">
   <label for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}
-  {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+  {% if field.help_text %}<div class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
   {% if field.errors %}<div class="errors" role="alert">{{ field.errors }}</div>{% endif %}
+  {% if ingredient_picker and field.name == 'display_name' %}
+    <div class="ingredient-picker" id="ingredient-picker" hidden>
+      <p class="help" id="ingredient-picker-help">Search the catalog or type your own ingredient.</p>
+      <div class="filter-options" id="ingredient-categories" role="group" aria-label="Ingredient categories"></div>
+      <p class="help" id="ingredient-results-status" role="status"></p>
+      <ul class="picker-results" id="ingredient-results" aria-label="Ingredient results"></ul>
+      <div class="picker-pager" id="ingredient-pager" hidden>
+        <button class="button secondary compact" type="button" id="ingredient-prev">Previous</button>
+        <button class="button secondary compact" type="button" id="ingredient-next">Next</button>
+      </div>
+    </div>
+  {% endif %}
 </div>
+{% endif %}
 {% endfor %}

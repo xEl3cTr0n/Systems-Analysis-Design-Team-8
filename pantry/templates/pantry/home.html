@@ -1,72 +1,93 @@
 {% extends 'pantry/base.html' %}
 {% load static %}
 {% block content %}
-<div class="intro">
-  <div>
-    <p class="eyebrow">YOUR KITCHEN, AT A GLANCE</p>
-    <h1>Make something good.</h1>
-    <p class="muted">Keep track of what you have, and find a meal that fits.</p>
-  </div>
-  <div class="intro-actions">
-    {% if ai_enabled %}<a class="button secondary" href="{% url 'scan_item' %}"><span aria-hidden="true">📷</span> Scan item</a>{% endif %}
-    <a class="button primary" href="{% url 'add_item' %}"><span aria-hidden="true">＋</span> Add ingredient</a>
-  </div>
-</div>
-
-{% if pantry_error %}
-<section class="card panel"><p class="errors" role="alert">{{ pantry_error }}</p><a class="button secondary" href="{% url 'home' %}">Try again</a></section>
-{% else %}
-<div id="pantry_stats" data-version="{{ pantry_version }}" data-owner="{{ user.pk }}">{% include 'pantry/_pantry_stats.html' %}</div>
-<div class="columns">
-  <section class="card panel" id="pantry">
-    <div class="panel-heading">
-      <div><p class="eyebrow">YOUR INGREDIENTS</p><h2>My pantry</h2><p class="muted">Your saved ingredients, all in one place.</p></div>
-      <a class="button secondary compact" href="{% url 'add_item' %}">＋ Add</a>
+<div id="kitchen">
+  <header class="kitchen-hero">
+    <div>
+      <h1 id="kitchen-title">My pantry</h1>
+      <p id="kitchen-description">See what you have and what to use next.</p>
     </div>
-<div id="pantry_items">{% include 'pantry/_pantry_items.html' %}</div>
+    <div class="intro-actions">
+      {% if ai_enabled %}<a class="button secondary" href="{% url 'scan_item' %}">Scan item</a>{% endif %}
+      <a class="button primary" href="{% url 'add_item' %}"><span aria-hidden="true">＋</span> Add ingredient</a>
+    </div>
+  </header>
+
+  {% if pantry_error %}
+  <section class="card panel"><p class="errors" role="alert">{{ pantry_error }}</p><a class="button secondary" href="{% url 'home' %}">Try again</a></section>
+  {% else %}
+  <p class="pantry-sync-status" id="pantry-sync-status" role="status"></p>
+  <div id="pantry_stats" data-version="{{ pantry_version }}" data-owner="{{ user.pk }}">{% include 'pantry/_pantry_stats.html' %}</div>
+  <section class="card panel" id="pantry" aria-labelledby="inventory-title">
+    <div class="panel-heading"><h2 id="inventory-title" tabindex="-1">Ingredients</h2></div>
+    <div id="inventory-controls" class="inventory-controls" hidden>
+      <label for="inventory-search">Find a pantry ingredient</label>
+      <input id="inventory-search" type="search" placeholder="Search by name" autocomplete="off">
+      <div class="filter-options" id="inventory-filters" role="group" aria-label="Filter pantry ingredients">
+        <button class="filter-option" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="filter-option" type="button" data-filter="soon" aria-pressed="false">Use soon</button>
+        <button class="filter-option" type="button" data-filter="fridge" aria-pressed="false">Fridge</button>
+        <button class="filter-option" type="button" data-filter="freezer" aria-pressed="false">Freezer</button>
+        <button class="filter-option" type="button" data-filter="pantry" aria-pressed="false">Pantry</button>
+      </div>
+      <p class="help" id="inventory-results" role="status"></p>
+      <p class="empty" id="inventory-empty" hidden>No ingredients fit these filters.</p>
+    </div>
+    <div id="pantry_items">{% include 'pantry/_pantry_items.html' %}</div>
   </section>
 
-  <div class="stack">
-    <section class="card panel" id="recipes">
-      <div class="panel-heading"><div><p class="eyebrow">MADE FOR YOUR PANTRY</p><h2>What can I make?</h2><p class="muted">Curated recipes that use ingredients you've saved. Items to use soon come first.</p></div></div>
-      <form class="filter" method="get" action="{% url 'home' %}#recipes">
+  <div id="meals">
+    <section class="card panel" id="recipes" aria-labelledby="recipe-section-title">
+      <div class="panel-heading">
+        <div><h2 id="recipe-section-title" tabindex="-1">Find a meal</h2><p class="muted">Curated recipes for what you have. Matches that use ingredients due soon come first.</p></div>
+      </div>
+      <form class="filter meal-filter" method="get" action="{% url 'home' %}#recipes">
         <fieldset class="segmented">
           <legend>Ingredients</legend>
           {% for value, label in modes %}<label><input type="radio" name="mode" value="{{ value }}"{% if mode == value %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
         </fieldset>
-        <label for="time">Maximum cooking time <span>(optional, 1–120 minutes)</span></label>
-        <div class="filter-row">
-          <input id="time" name="time" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="Any time, in minutes" value="{{ time }}">
-          <button class="button secondary" type="submit">Apply</button>
+        <div>
+          <label for="time">Maximum cooking time <span>(optional)</span></label>
+          <div class="filter-row">
+            <input id="time" name="time" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="1–120 minutes" value="{{ time }}"{% if time_error %} aria-invalid="true" aria-describedby="time-error"{% endif %}>
+            <button class="button secondary" type="submit">Apply filters</button>
+          </div>
+          {% if time_error %}<p class="errors" id="time-error" role="alert">{{ time_error }}</p>{% endif %}
         </div>
-        {% if time_error %}<p class="errors" role="alert">{{ time_error }}</p>{% endif %}
       </form>
-<div id="pantry_matches">{% include 'pantry/_pantry_matches.html' %}</div>
+      <div id="pantry_matches">{% include 'pantry/_pantry_matches.html' %}</div>
     </section>
 
     {% if ai_enabled %}
     <section class="card panel" id="ai">
-      <div class="panel-heading"><div><p class="eyebrow">AI-GENERATED</p><h2>Generate a recipe</h2><p class="muted">Ask AI for a new idea from your saved ingredients. Results are checked against your pantry, exclusions and time limit before they're shown.</p></div></div>
-      <form class="filter js-generate" method="post" action="{% url 'generate_recipe' %}">
+      <div class="panel-heading">
+        <div><h2>Generate a recipe</h2><p class="muted">Get an AI recipe checked against your pantry, exclusions, and cooking filters.</p></div>
+      </div>
+      <form class="filter meal-filter js-generate" method="post" action="{% url 'generate_recipe' %}">
         {% csrf_token %}
         <fieldset class="segmented">
           <legend>Ingredients for the AI recipe</legend>
           {% for value, label in modes %}<label><input type="radio" name="mode" value="{{ value }}"{% if mode == value %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
         </fieldset>
-        <label for="ai-time">Time limit <span>(optional, 1–120 minutes)</span></label>
-        <div class="filter-row">
-          <input id="ai-time" name="time" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="Any time" value="{{ time }}">
-          <button class="button primary" type="submit">Generate</button>
+        <div>
+          <label for="ai-time">Time limit <span>(optional)</span></label>
+          <div class="filter-row">
+            <input id="ai-time" name="time" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="1–120 minutes" value="{{ time }}">
+            <button class="button primary" type="submit">Generate</button>
+          </div>
         </div>
       </form>
-      <a class="chat-cta" href="{% url 'chef' %}"><strong>Chat with the recipe assistant →</strong><span>Tell it what you have, ask for something specific, or have it find recipes online.</span></a>
+      <p class="hint"><a href="{% url 'chef' %}">Open the recipe assistant</a></p>
     </section>
     {% endif %}
   </div>
+  {% endif %}
+  <p class="footnote">Dates are reminders and cannot determine food safety. Check labels for allergens even when using exclusions.{% if ai_enabled %} The team reviews curated recipes only.{% endif %}</p>
 </div>
-{% endif %}
-<p class="footnote">Date labels are reminders, not food-safety assessments. Ingredient exclusions match catalog names and cannot guarantee allergy safety. AI-generated recipes are not reviewed by the team.</p>
 {% include 'pantry/_generating.html' %}
 {% endblock %}
 
-{% block scripts %}<script defer src="{% static 'pantry/live-pantry.js' %}"></script>{% endblock %}
+{% block scripts %}
+<script defer src="{% static 'pantry/kitchen.js' %}"></script>
+<script defer src="{% static 'pantry/live-pantry.js' %}"></script>
+{% endblock %}

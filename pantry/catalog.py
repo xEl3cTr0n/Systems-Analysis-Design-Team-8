@@ -43,6 +43,19 @@ def validate_catalog(data):
             errors.append(f'{label}: effort must be low, medium or high')
         if entry.get('cleanup') not in (None, 'minimal', 'moderate', 'heavy'):
             errors.append(f'{label}: cleanup must be minimal, moderate or heavy')
+        steps = entry.get('steps', [])
+        guidance = entry.get('guidance')
+        if guidance and (
+            type(guidance.get('step')) is not int or not 1 <= guidance['step'] <= len(steps)
+            or not all(guidance.get(field) for field in ('action', 'utensil', 'tip'))
+            or guidance.get('visual') not in (None, 'stir', 'fold')
+        ):
+            errors.append(f'{label}: cooking guidance must name a valid step, action, utensil and tip')
+        for number, options in entry.get('step_options', {}).items():
+            if number not in {str(step) for step in range(1, len(steps) + 1)} or not options.get('text'):
+                errors.append(f'{label}: cooking options must provide instructions for an existing step')
+            if options.get('extras', {}).keys() - set(entry.get('optional', [])):
+                errors.append(f'{label}: step extras must use listed optional ingredients')
         overlap = {_norm(n) for n in entry.get('required', [])} & {_norm(n) for n in entry.get('optional', [])}
         if overlap:
             errors.append(f'{label}: listed as both required and optional: {", ".join(sorted(overlap))}')

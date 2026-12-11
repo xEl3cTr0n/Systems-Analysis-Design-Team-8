@@ -1,9 +1,9 @@
 {% extends 'pantry/base.html' %}
+{% load static %}
 {% block title %}{{ title }} · PantryPal{% endblock %}
 {% block content %}
 <section class="form-card card">
   <a class="back" href="{% url 'home' %}#pantry">← Back to pantry</a>
-  <p class="eyebrow">YOUR INGREDIENTS</p>
   <h1>{{ title }}</h1>
   {% if scanned %}
   <p class="notice-soft">Suggested from your photo. Check and edit it. Nothing is saved until you press Confirm.</p>
@@ -13,7 +13,7 @@
   <form method="post" action="{% if form.instance.pk %}{% url 'edit_item' form.instance.pk %}{% else %}{% url 'add_item' %}{% endif %}">
     {% csrf_token %}
     {% if scanned %}<input type="hidden" name="scanned" value="1">{% endif %}
-    {% include 'pantry/form_fields.html' %}
+    {% include 'pantry/form_fields.html' with ingredient_picker=True %}
     <div class="actions">
       {% if form.suggestion %}
       <button class="button primary" type="submit" name="use_suggestion" value="{{ form.suggestion }}">Use "{{ form.suggestion }}"</button>
@@ -27,5 +27,8 @@
     </div>
   </form>
   {% include 'pantry/_catalog.html' %}
+  {{ catalog_entries|json_script:'ingredient-picker-data' }}
 </section>
 {% endblock %}
+
+{% block scripts %}<script defer src="{% static 'pantry/ingredient-picker.js' %}"></script>{% endblock %}

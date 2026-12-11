@@ -9,7 +9,9 @@ Two ingredient modes:
          MAX_EXTRA required ingredients you don't have yet.
 """
 from dataclasses import dataclass, field
+from functools import cache, cached_property
 
+from .catalog import read_catalog
 from .matching import contains_words, ingredient_key
 from .models import Ingredient, IngredientExclusion, Recipe
 
@@ -19,26 +21,10 @@ MAX_MATCHES = {MODE_HAVE: 5, MODE_EXTRA: 8}
 MAX_EXTRA = 3
 
 
-def cooking_guidance(recipe):
-    """Return a compact, practical cooking cue for the recipe card."""
-    title = recipe.title.casefold()
-    if 'omelet' in title:
-        return {'action': 'Lift and fold', 'utensil': 'Rubber spatula',
-                'cue': 'Use the flexible edge to lift the set egg and fold it over once.', 'visual': 'fold'}
-    if 'fried rice' in title or 'stir-fry' in title:
-        return {'action': 'Toss and stir', 'utensil': 'Wok spatula or wooden spoon',
-                'cue': 'Keep the ingredients moving so the pan stays hot and nothing sticks.', 'visual': 'stir'}
-    if 'quesadilla' in title or 'melt' in title or 'toast' in title:
-        return {'action': 'Press and flip', 'utensil': 'Wide spatula',
-                'cue': 'Slide underneath, flip once, and press gently until the filling is hot.', 'visual': 'fold'}
-    if 'oats' in title or 'curry' in title or 'pasta' in title:
-        return {'action': 'Stir gently', 'utensil': 'Wooden spoon',
-                'cue': 'Scrape the bottom in slow circles so the sauce stays smooth and even.', 'visual': 'stir'}
-    if 'potatoes' in title:
-        return {'action': 'Turn and scrape', 'utensil': 'Wooden spatula',
-                'cue': 'Turn the pieces now and then, scraping up the browned bits from the pan.', 'visual': 'stir'}
-    return {'action': 'Stir gently', 'utensil': 'Wooden spoon',
-            'cue': 'Stir from the bottom in wide circles until everything is warmed through.', 'visual': 'stir'}
+@cache
+def reviewed_recipes():
+    # Guidance lives with the team-authored recipes and needs no database migration.
+    return {entry['title']: entry for entry in read_catalog()['recipes']}
 
 
 def parse_mode(raw):
@@ -54,7 +40,37 @@ class Match:
     skipped: list = field(default_factory=list)  # optional ingredients the user excludes
     uses_soon: list = field(default_factory=list)
     missing: list = field(default_factory=list)  # required ingredients to buy
-    cooking: dict = field(default_factory=dict)
+
+    @cached_property
+    def reviewed_source(self):
+        entry = reviewed_recipes().get(self.recipe.title)
+        if entry and entry['steps'] == self.recipe.steps and set(entry['required']) == set(self.required):
+            return entry
+        return {}
+
+    @cached_property
+    def cooking_steps(self):
+        if not self.reviewed_source and self.skipped:
+            # Older or edited instructions might still use the excluded ingredients.
+            return []
+        options = self.reviewed_source.get('step_options', {})
+        steps = self.recipe.steps
+        for number, choice in options.items():
+            extras = (tip for name, tip in choice['extras'].items() if name in self.optional_have)
+            steps[int(number) - 1] = ' '.join((choice['text'], *extras))
+        return steps
+
+    @property
+    def guidance(self):
+        return self.reviewed_source.get('guidance')
+
+    @property
+    def have_count(self):
+        return len(self.required) - len(self.missing)
+
+    @property
+    def have_percent(self):
+        return round(100 * self.have_count / len(self.required)) if self.required else 0
 
     @property
     def rank(self):
@@ -121,7 +137,6 @@ def recommend(items, excluded_ids, max_minutes=None, mode=MODE_HAVE, limit=None)
             skipped=[l.ingredient.name for l in optional if l.ingredient_id in excluded_ids],
             uses_soon=[l.ingredient.name for l in lines if ingredient_key(l.ingredient.name) in soon_keys and l.ingredient_id not in excluded_ids],
             missing=missing,
-            cooking=cooking_guidance(recipe),
         ))
     matches.sort(key=lambda m: m.rank)
     return matches[:limit]
