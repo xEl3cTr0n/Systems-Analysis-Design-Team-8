@@ -25,6 +25,7 @@ from django.conf import settings
 
 from .matching import ingredient_key, is_excluded, is_staple
 from .models import normalize_name
+from .recipe_timing import validate_elapsed_time
 
 log = logging.getLogger('pantry.ai')
 
@@ -147,6 +148,17 @@ RECIPE_SYSTEM = (
     '(for example, cook eggs and meat through). Never use an ingredient the user excludes, '
     'even as a garnish or in a sauce.'
 )
+TIMED_RECIPE_RULE = (
+    'The elapsed limit is a hard maximum from the start of prep until ready to serve. Include all '
+    'required prep, preheating, cooking, resting, and waiting. Use each ingredient in the state '
+    'listed; do not assume it is cooked, chopped, thawed, or preheated. Write the steps in order, '
+    'without assuming they overlap. For each instruction give its realistic whole-second duration '
+    'in step_seconds, in the same order. elapsed_seconds is the sum, and est_cook_minutes is that '
+    'total rounded up to whole minutes. For very short limits consider no-cook assembly with '
+    'ready-to-eat ingredients. Set no_fit to false for a recipe. If no credible recipe meets all '
+    'filters, set no_fit to true with an empty title, ingredient list, instructions and step_seconds, '
+    'zero for both time totals, low effort and minimal cleanup.'
+)
 STRICT_RULE = (
     'Use only ingredients from the list the user gives you; tap water is the only exception and is not listed. '
     'Never add an ingredient that is not on the list. You do not need to use every ingredient.'
@@ -158,11 +170,11 @@ EXTRA_RULE = (
 MAX_AI_EXTRA = 5
 
 
-def _recipe_schema(ingredient_names=None):
+def _recipe_schema(ingredient_names=None, *, timed=False):
     items = {'type': 'string'}
     if ingredient_names:
         items['enum'] = list(ingredient_names)
-    return {
+    schema = {
         'type': 'object',
         'properties': {
             'title': {'type': 'string'},
@@ -175,27 +187,42 @@ def _recipe_schema(ingredient_names=None):
         'required': ['title', 'est_cook_minutes', 'effort_level', 'cleanup_level', 'ingredients', 'instructions'],
         'additionalProperties': False,
     }
+    if timed:
+        timing_fields = {
+            'no_fit': {'type': 'boolean'},
+            'elapsed_seconds': {'type': 'integer'},
+            'step_seconds': {'type': 'array', 'items': {'type': 'integer'}},
+        }
+        schema['properties'].update(timing_fields)
+        schema['required'].extend(timing_fields)
+    return schema
 
 
 def request_recipe(ingredient_names, max_minutes=None, use_soon=(), allow_extra=False, excluded=()):
     """Message 5 of SD-01: send the necessary ingredients and filters, get a proposal."""
     ingredient_names = list(dict.fromkeys(ingredient_names))
     if provider() == 'demo':
+        if max_minutes is not None:
+            return _timed_demo_recipe(ingredient_names, max_minutes, use_soon, allow_extra, excluded)
         return _demo_recipe(ingredient_names, max_minutes, use_soon, allow_extra)
     if provider() not in ('anthropic', 'gemini'):
         raise AIUnavailable('disabled')
-    limit = max_minutes or 120
-    lines = [
-        'Ingredients I have: ' + ', '.join(ingredient_names) + '.',
-        f'Total time limit: {limit} minutes.',
-    ]
+    timed = max_minutes is not None
+    lines = ['Ingredients I have: ' + ', '.join(ingredient_names) + '.']
+    if timed:
+        unit = 'minute' if max_minutes == 1 else 'minutes'
+        lines.append(f'Hard elapsed time limit: {max_minutes} {unit} ({max_minutes * 60} seconds).')
+    else:
+        lines.append('Total time limit: 120 minutes.')
     if use_soon:
         lines.append('Try to use these first, because they need using soon: ' + ', '.join(use_soon) + '.')
     if excluded:
         lines.append('Never use: ' + ', '.join(excluded) + '.')
     lines.append('Suggest one recipe.')
     system = RECIPE_SYSTEM + ' ' + (EXTRA_RULE.format(n=MAX_AI_EXTRA) if allow_extra else STRICT_RULE)
-    schema = _recipe_schema(None if allow_extra else ingredient_names)
+    if timed:
+        system += ' ' + TIMED_RECIPE_RULE
+    schema = _recipe_schema(None if allow_extra else ingredient_names, timed=timed)
     if provider() == 'gemini':
         from . import gemini
         return gemini.generate('recipe', '\n'.join(lines), system=system, schema=schema)[0]
@@ -236,8 +263,28 @@ def _demo_recipe(ingredient_names, max_minutes, use_soon, allow_extra=False):
     }
 
 
+def _timed_demo_recipe(ingredient_names, max_minutes, use_soon, allow_extra, excluded):
+    if max_minutes < 20:
+        bread, peanut_butter = ('bread',), ('peanut', 'butter')
+        by_key = {ingredient_key(name): name for name in ingredient_names}
+        if not {bread, peanut_butter} <= by_key.keys():
+            return {'no_fit': True}
+        return {
+            'title': 'Peanut butter bread', 'est_cook_minutes': 1,
+            'effort_level': 'low', 'cleanup_level': 'minimal',
+            'ingredients': [by_key[bread], by_key[peanut_butter]],
+            'instructions': ['Put a slice of bread on a plate.', 'Spread peanut butter on the bread and serve.'],
+            'elapsed_seconds': 45, 'step_seconds': [15, 30],
+        }
+    # The stand-in uses a fixed estimate for the skillet instead of shrinking it to fit.
+    allow_garlic = allow_extra and not is_excluded('garlic', [ingredient_key(name) for name in excluded])
+    recipe = _demo_recipe(ingredient_names, None, use_soon, allow_garlic)
+    step_seconds = [120, 60, 600, 360, 60] if len(recipe['instructions']) == 5 else [240, 60, 840, 60]
+    return {**recipe, 'elapsed_seconds': sum(step_seconds), 'step_seconds': step_seconds}
+
+
 def validate_recipe(proposal, available_names, excluded_terms, max_minutes=None, allow_extra=False,
-                    allow_staples=False, max_extra=MAX_AI_EXTRA):
+                    allow_staples=False, max_extra=MAX_AI_EXTRA, *, check_elapsed=False):
     """Message 7 of SD-01. Returns a cleaned recipe or raises RecipeRejected.
 
     Checks the required fields, the time limit, and that no ingredient is
@@ -245,10 +292,13 @@ def validate_recipe(proposal, available_names, excluded_terms, max_minutes=None,
     have" mode every ingredient must be available (matched by key, so plural
     and spacing differences pass); in "allow extra" mode the ingredients you
     lack are returned as `extra` (at most max_extra). With allow_staples,
-    water, salt, pepper and cooking oil count as available.
+    water, salt, pepper and cooking oil count as available. Capped one-off
+    generation requires elapsed-time evidence with check_elapsed.
     """
     if not isinstance(proposal, dict):
         raise RecipeRejected('not an object')
+    if check_elapsed and max_minutes is not None and proposal.get('no_fit') is True:
+        raise RecipeRejected('provider found no recipe within the elapsed time limit')
     title = proposal.get('title')
     if not isinstance(title, str) or not title.strip() or len(title.strip()) > 150:
         raise RecipeRejected('missing or invalid title')
@@ -284,6 +334,12 @@ def validate_recipe(proposal, available_names, excluded_terms, max_minutes=None,
         raise RecipeRejected(f'needs {len(extra)} extra ingredients')
     if not have:
         raise RecipeRejected('uses none of your ingredients')
+    if check_elapsed and max_minutes is not None:
+        try:
+            elapsed = validate_elapsed_time(proposal, steps, used, max_minutes)
+        except ValueError as exc:
+            raise RecipeRejected(str(exc)) from exc
+        minutes = (elapsed + 59) // 60
     effort = proposal.get('effort_level') if proposal.get('effort_level') in ('low', 'medium', 'high') else None
     cleanup = proposal.get('cleanup_level') if proposal.get('cleanup_level') in ('minimal', 'moderate', 'heavy') else None
     return {

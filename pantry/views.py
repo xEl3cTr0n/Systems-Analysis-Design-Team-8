@@ -378,7 +378,6 @@ def generate_recipe(request):
     soon = list(dict.fromkeys(item.ingredient.name for item in usable if item.use_soon))
     if len(names) < ai.MIN_RECIPE_INGREDIENTS:
         return done('input', 'Add at least two pantry items to generate a recipe.', minimum_pantry=True)
-        return done('rejected', ai.RECIPE_REJECTED)
 
     # 5-6: one provider call, 30 s timeout, no automatic retry.
     try:
@@ -388,9 +387,12 @@ def generate_recipe(request):
         return done('unavailable', ai.RECIPE_UNAVAILABLE, fallback=recommend(items, blocked, max_minutes, mode))
     # 7: validate before display.
     try:
-        recipe = ai.validate_recipe(proposal, names, terms, max_minutes, allow_extra=allow_extra)
+        recipe = ai.validate_recipe(proposal, names, terms, max_minutes, allow_extra=allow_extra, check_elapsed=True)
     except ai.RecipeRejected as exc:
         log.info('AI recipe rejected: %s', exc)
+        if max_minutes is not None:
+            return done('no_fit', 'We couldn’t find a recipe within your time limit and other filters. '
+                        'Adjust the time limit and try again.')
         return done('rejected', ai.RECIPE_REJECTED)
     SavedRecipe.remember(request.user, [recipe])
     return done('ok', recipe=recipe, demo=ai.provider() == 'demo')
