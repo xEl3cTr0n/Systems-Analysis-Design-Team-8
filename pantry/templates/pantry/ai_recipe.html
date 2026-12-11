@@ -8,7 +8,7 @@
     <p class="eyebrow">AI-GENERATED RECIPE{% if demo %} · DEMO PROVIDER{% endif %}</p>
     <h1>{{ recipe.title }}</h1>
     <a href="{% url 'recipe_box' %}">View or share in recipe box</a>
-    <p class="item-meta">{{ recipe.est_cook_minutes }} min{% if recipe.effort_level %} · {{ recipe.effort_level|capfirst }} effort{% endif %}{% if recipe.cleanup_level %} · {{ recipe.cleanup_level|capfirst }} cleanup{% endif %}</p>
+    <p class="item-meta">{{ recipe.est_cook_minutes }} min total{% if recipe.effort_level %} · {{ recipe.effort_level|capfirst }} effort{% endif %}{% if recipe.cleanup_level %} · {{ recipe.cleanup_level|capfirst }} cleanup{% endif %}</p>
     <span class="recipe-tag ai-tag">AI-generated · {% if mode == 'extra' %}checked against your exclusions{% else %}checked against your pantry{% endif %}</span>
     <h2 class="subhead">Ingredients</h2>
     <p class="ingredient-line">{% for name in recipe.have %}<span>{{ name }}</span>{% endfor %}{% for name in recipe.extra %}<span class="missing-buy">{{ name }}</span>{% endfor %}</p>
@@ -18,16 +18,20 @@
     <p class="footnote">AI recipes are not reviewed by the team. Use your judgement, cook food through, and check labels for allergens.</p>
   {% else %}
     <p class="eyebrow">AI RECIPE</p>
-    <h1>{% if kind == 'unavailable' %}AI is unavailable{% elif kind == 'rejected' %}No matching recipe{% else %}Can't generate yet{% endif %}</h1>
+    <h1>{% if kind == 'unavailable' %}AI is unavailable{% elif kind == 'no_fit' %}No recipe fits this time limit{% elif kind == 'rejected' %}No matching recipe{% else %}Can't generate yet{% endif %}</h1>
     <p class="errors" role="alert">{{ error }}</p>
     {% if empty %}<p><a class="button secondary" href="{% url 'add_item' %}">Add pantry items</a></p>{% endif %}
   {% endif %}
 
   {% if kind != 'input' %}
-  <form class="js-generate actions" method="post" action="{% url 'generate_recipe' %}">
-    {% csrf_token %}<input type="hidden" name="time" value="{{ time }}"><input type="hidden" name="mode" value="{{ mode }}">
-    <button class="button {% if kind == 'ok' %}secondary{% else %}primary{% endif %}" type="submit">{% icon 'sparkles' %} {% if kind == 'ok' %}Generate another{% else %}Try again{% endif %}</button>
-    <a class="button secondary" href="{% url 'chef' %}">{% icon 'message-circle' %} Open recipe chat</a>
+  <form class="js-generate" method="post" action="{% url 'generate_recipe' %}">
+    {% csrf_token %}<input type="hidden" name="mode" value="{{ mode }}">
+    <label for="retry-time">Total time limit in minutes <span>(optional)</span></label>
+    <div class="filter-row">
+      <input id="retry-time" name="time" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="1–120 minutes" value="{{ time }}">
+      <button class="button {% if kind == 'ok' %}secondary{% else %}primary{% endif %}" type="submit">{% icon 'sparkles' %} {% if kind == 'ok' %}Generate another{% else %}Try again{% endif %}</button>
+    </div>
+    <div class="actions"><a class="button secondary" href="{% url 'chef' %}">{% icon 'message-circle' %} Open recipe chat</a></div>
   </form>
   {% endif %}
 

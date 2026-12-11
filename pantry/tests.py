@@ -435,12 +435,24 @@ class AIRecipeFlowTests(Base):
         self.add('eggs')
         self.add('rice', days=1)
         before = list(PantryItem.objects.values_list('id', 'display_name'))
-        response = self.client.post(self.url, {'time': '10'})
+        response = self.client.post(self.url, {'time': '20'})
         self.assertContains(response, 'AI-GENERATED RECIPE')
         self.assertEqual(response.context['kind'], 'ok')
         self.assertEqual(response.context['recipe']['ingredients'][0], 'rice')  # use-soon first
-        self.assertLessEqual(response.context['recipe']['est_cook_minutes'], 10)
+        self.assertLessEqual(response.context['recipe']['est_cook_minutes'], 20)
         self.assertEqual(list(PantryItem.objects.values_list('id', 'display_name')), before)
+
+    def test_demo_uses_a_quick_assembly_recipe_for_a_one_minute_limit(self):
+        self.add('eggs')
+        self.add('rice')
+        self.assertEqual(self.client.post(self.url, {'time': '1'}).context['kind'], 'no_fit')
+
+        self.add('bread')
+        self.add('peanut butter')
+        response = self.client.post(self.url, {'time': '1'})
+        self.assertEqual(response.context['kind'], 'ok')
+        self.assertContains(response, '1 min total')
+        self.assertEqual(response.context['recipe']['ingredients'], ['bread', 'peanut butter'])
 
     def test_valid_two_item_stub_is_displayed_as_ai_recipe(self):
         self.add('eggs')

@@ -70,11 +70,12 @@
           {% for value, label in modes %}<label><input type="radio" name="mode" value="{{ value }}"{% if mode == value %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
         </fieldset>
         <div>
-          <label for="ai-time">Time limit <span>(optional)</span></label>
+          <label for="ai-time">Total time limit in minutes <span>(optional)</span></label>
           <div class="filter-row">
-            <input id="ai-time" name="time" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="1–120 minutes" value="{{ time }}">
+            <input id="ai-time" name="time" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="1–120 minutes" value="{{ time }}" aria-describedby="ai-time-help">
             <button class="button primary" type="submit">Generate</button>
           </div>
+          <p class="help" id="ai-time-help">Includes prep, preheating, cooking, and waiting.</p>
         </div>
       </form>
       <p class="hint"><a href="{% url 'chef' %}">Open the recipe assistant</a></p>
