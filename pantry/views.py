@@ -363,6 +363,8 @@ def generate_recipe(request):
         return done('input', time_error)
     if not items:
         return done('input', EMPTY_PANTRY, empty=True)
+    if len(items) < ai.MIN_RECIPE_INGREDIENTS:
+        return done('input', 'Add at least two pantry items to generate a recipe.', minimum_pantry=True)
     try:
         terms = exclusion_terms(request.user)
         excluded_names = exclusion_names(request.user)
@@ -374,7 +376,8 @@ def generate_recipe(request):
     usable = [item for item in items if item.ingredient_id not in blocked]
     names = list(dict.fromkeys(item.ingredient.name for item in usable))
     soon = list(dict.fromkeys(item.ingredient.name for item in usable if item.use_soon))
-    if not names:
+    if len(names) < ai.MIN_RECIPE_INGREDIENTS:
+        return done('input', 'Add at least two pantry items to generate a recipe.', minimum_pantry=True)
         return done('rejected', ai.RECIPE_REJECTED)
 
     # 5-6: one provider call, 30 s timeout, no automatic retry.

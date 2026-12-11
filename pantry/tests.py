@@ -365,6 +365,8 @@ class RecipeValidationTests(TestCase):
             with self.assertRaises(ai.RecipeRejected, msg=str(change) + str(kwargs)):
                 self.check(change, **kwargs)
         with self.assertRaises(ai.RecipeRejected):
+            self.check({'ingredients': ['eggs']})
+        with self.assertRaises(ai.RecipeRejected):
             ai.validate_recipe(['not', 'a', 'dict'], {'eggs'}, [], None)
 
     def test_plural_and_spacing_count_as_available(self):
@@ -373,8 +375,8 @@ class RecipeValidationTests(TestCase):
 
     def test_whole_word_exclusions(self):
         with self.assertRaises(ai.RecipeRejected):
-            self.check({'ingredients': ['coconut milk']}, pantry=('coconut milk',), excluded=('milk',))
-        self.check({'ingredients': ['eggplant']}, pantry=('eggplant',), excluded=('egg',))
+            self.check({'ingredients': ['coconut milk', 'rice']}, pantry=('coconut milk', 'rice'), excluded=('milk',))
+        self.check({'ingredients': ['eggplant', 'rice']}, pantry=('eggplant', 'rice'), excluded=('egg',))
 
     def test_extra_mode_lists_ingredients_to_buy(self):
         recipe = self.check({'ingredients': ['eggs', 'rice', 'scallions']}, allow_extra=True)
@@ -413,6 +415,15 @@ class AIRecipeFlowTests(Base):
         self.assertContains(response, 'Add pantry items to generate a recipe.')
         provider.assert_not_called()
 
+    def test_one_item_pantry_sends_nothing(self):
+        self.add('rice')
+        before = list(PantryItem.objects.values_list('id', 'display_name'))
+        with mock.patch.object(ai, 'request_recipe') as provider:
+            response = self.client.post(self.url)
+        self.assertContains(response, 'Add at least two pantry items to generate a recipe.')
+        provider.assert_not_called()
+        self.assertEqual(list(PantryItem.objects.values_list('id', 'display_name')), before)
+
     def test_invalid_time_limit_sends_nothing(self):
         self.add('eggs')
         with mock.patch.object(ai, 'request_recipe') as provider:
@@ -431,14 +442,36 @@ class AIRecipeFlowTests(Base):
         self.assertLessEqual(response.context['recipe']['est_cook_minutes'], 10)
         self.assertEqual(list(PantryItem.objects.values_list('id', 'display_name')), before)
 
+    def test_valid_two_item_stub_is_displayed_as_ai_recipe(self):
+        self.add('eggs')
+        self.add('rice')
+        with mock.patch.object(ai, 'request_recipe', return_value=VALID) as provider:
+            response = self.client.post(self.url)
+        provider.assert_called_once()
+        self.assertContains(response, 'AI-GENERATED RECIPE')
+        self.assertEqual(response.context['kind'], 'ok')
+        self.assertEqual(response.context['recipe']['ingredients'], ['eggs', 'rice'])
+
+    def test_single_item_provider_result_is_rejected(self):
+        self.add('eggs')
+        self.add('rice')
+        before = list(PantryItem.objects.values_list('id', 'display_name'))
+        with mock.patch.object(ai, 'request_recipe', return_value={**VALID, 'ingredients': ['rice']}) as provider:
+            response = self.client.post(self.url)
+        provider.assert_called_once()
+        self.assertContains(response, ai.RECIPE_REJECTED)
+        self.assertNotContains(response, 'AI-GENERATED RECIPE')
+        self.assertEqual(list(PantryItem.objects.values_list('id', 'display_name')), before)
+
     def test_only_non_excluded_pantry_names_are_sent(self):
         self.add('eggs')
         self.add('milk')
+        self.add('rice')
         self.exclude('milk')
         with mock.patch.object(ai, 'request_recipe', return_value=VALID) as provider:
             self.client.post(self.url)
         sent = provider.call_args.args[0]
-        self.assertEqual(sent, ['eggs'])
+        self.assertEqual(sorted(sent), ['eggs', 'rice'])
 
     def test_rejected_recipe_is_not_displayed(self):
         self.add('eggs')

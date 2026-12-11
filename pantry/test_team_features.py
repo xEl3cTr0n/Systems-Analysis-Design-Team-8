@@ -73,6 +73,7 @@ class TeamFeatureTests(TestCase):
     def test_generation_and_assistant_history_survives_new_session(self):
         ConsentRecord.grant(self.sender, ConsentRecord.RECIPE_GENERATION)
         PantryItem.objects.create(user=self.sender, display_name='rice', ingredient=Ingredient.resolve('rice'))
+        PantryItem.objects.create(user=self.sender, display_name='eggs', ingredient=Ingredient.resolve('eggs'))
         self.client.post(reverse('generate_recipe'), {'mode': 'have'})
         self.client.post(reverse('chef'), {'mode': 'have', 'source': 'create', 'message': 'I have eggs and rice'})
         self.client.logout()

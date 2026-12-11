@@ -30,6 +30,7 @@ log = logging.getLogger('pantry.ai')
 
 RECIPE_UNAVAILABLE = 'AI recipe generation is unavailable. Try again.'
 RECIPE_REJECTED = 'Could not generate a recipe matching your pantry and filters. Try again.'
+MIN_RECIPE_INGREDIENTS = 2
 SCAN_UNAVAILABLE = 'Food-item scanning is unavailable. Try again or enter manually.'
 SCAN_NOT_RECOGNIZED = 'Could not identify this item. Enter it manually or try another photo'
 
@@ -269,7 +270,7 @@ def validate_recipe(proposal, available_names, excluded_terms, max_minutes=None,
         raise RecipeRejected('missing instructions')
 
     used = list(dict.fromkeys(normalize_name(i)[:100] for i in ingredients if i.strip()))
-    if not used:
+    if len(used) < MIN_RECIPE_INGREDIENTS:
         raise RecipeRejected('missing ingredient list')
     blocked = [i for i in used if is_excluded(i, excluded_terms)]
     if blocked:
