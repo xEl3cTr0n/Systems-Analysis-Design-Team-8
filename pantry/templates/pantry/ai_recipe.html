@@ -1,4 +1,5 @@
 {% extends 'pantry/base.html' %}
+{% load pantry_ui %}
 {% block title %}Generated recipe · PantryPal{% endblock %}
 {% block content %}
 <section class="form-card card wide">
@@ -12,8 +13,8 @@
     <h2 class="subhead">Ingredients</h2>
     <p class="ingredient-line">{% for name in recipe.have %}<span>{{ name }}</span>{% endfor %}{% for name in recipe.extra %}<span class="missing-buy">{{ name }}</span>{% endfor %}</p>
     {% if recipe.extra %}<p class="item-meta">To buy: <strong>{{ recipe.extra|join:", " }}</strong></p>{% endif %}
-    <h2 class="subhead">Preparation</h2>
-    <ol class="steps">{% for step in recipe.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    <h2 class="subhead">Cooking instructions</h2>
+    {% include 'pantry/_cooking_steps.html' with steps=recipe.steps only %}
     <p class="footnote">AI recipes are not reviewed by the team. Use your judgement, cook food through, and check labels for allergens.</p>
   {% else %}
     <p class="eyebrow">AI RECIPE</p>
@@ -25,8 +26,8 @@
   {% if kind != 'input' %}
   <form class="js-generate actions" method="post" action="{% url 'generate_recipe' %}">
     {% csrf_token %}<input type="hidden" name="time" value="{{ time }}"><input type="hidden" name="mode" value="{{ mode }}">
-    <button class="button {% if kind == 'ok' %}secondary{% else %}primary{% endif %}" type="submit">{% if kind == 'ok' %}Generate another{% else %}Try again{% endif %}</button>
-    <a class="button secondary" href="{% url 'chef' %}">Open recipe chat</a>
+    <button class="button {% if kind == 'ok' %}secondary{% else %}primary{% endif %}" type="submit">{% icon 'sparkles' %} {% if kind == 'ok' %}Generate another{% else %}Try again{% endif %}</button>
+    <a class="button secondary" href="{% url 'chef' %}">{% icon 'message-circle' %} Open recipe chat</a>
   </form>
   {% endif %}
 

@@ -1,4 +1,5 @@
 {% extends 'pantry/base.html' %}
+{% load pantry_ui %}
 {% block title %}Scan an item · PantryPal{% endblock %}
 {% block content %}
 <section class="form-card card">
@@ -12,7 +13,7 @@
     {% csrf_token %}
     {% include 'pantry/form_fields.html' %}
     <div class="actions">
-      <button class="button primary" type="submit">Scan photo</button>
+      <button class="button primary" type="submit">{% icon 'camera' %} Scan photo</button>
       <a class="button secondary" href="{% url 'add_item' %}">Enter manually</a>
     </div>
   </form>

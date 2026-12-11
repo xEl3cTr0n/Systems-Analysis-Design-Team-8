@@ -36,105 +36,168 @@
       "minutes": 15, "effort": "low", "cleanup": "minimal",
       "required": ["eggs", "rice", "spinach"],
       "optional": ["soy sauce"],
-      "steps": ["Cook rice according to the package directions.", "Cook the eggs and wilt the spinach in a pan.", "Serve the eggs and spinach over the rice, with a splash of soy sauce if you have it."]
+      "steps": ["Cook rice according to the package directions.", "Cook the eggs and wilt the spinach in a pan.", "Serve the eggs and spinach over the rice, with a splash of soy sauce if you have it."],
+      "guidance": {"step": 2, "action": "Wilt the spinach", "utensil": "Spatula", "tip": "Add the spinach a handful at a time and fold it through as the leaves soften."},
+      "step_options": {
+        "3": {"text": "Serve the eggs and spinach over the rice.", "extras": {"soy sauce": "Add a splash of soy sauce."}}
+      }
     },
     {
       "title": "Tomato & egg skillet",
       "minutes": 20, "effort": "low", "cleanup": "minimal",
       "required": ["eggs", "tomatoes", "spinach"],
       "optional": ["onions"],
-      "steps": ["Chop and cook the tomatoes (and onion, if using) until softened.", "Add spinach and cook until wilted.", "Add the eggs and cook until firm."]
+      "steps": ["Chop and cook the tomatoes (and onion, if using) until softened.", "Add spinach and cook until wilted.", "Add the eggs and cook until firm."],
+      "guidance": {"step": 3, "action": "Cook until set", "utensil": "Skillet and spatula", "tip": "Let the eggs cook gently until there is no runny egg left."},
+      "step_options": {
+        "1": {"text": "Chop and cook the tomatoes until softened.", "extras": {"onions": "Cook chopped onion with the tomatoes."}}
+      }
     },
     {
       "title": "Black bean rice bowl",
       "minutes": 15, "effort": "low", "cleanup": "minimal",
       "required": ["black beans", "rice", "tomatoes"],
       "optional": ["cheese"],
-      "steps": ["Cook rice according to the package directions.", "Drain and heat the beans, and warm the chopped tomatoes.", "Serve the beans and tomatoes over the rice, topped with cheese if you like."]
+      "steps": ["Cook rice according to the package directions.", "Drain and heat the beans, and warm the chopped tomatoes.", "Serve the beans and tomatoes over the rice, topped with cheese if you like."],
+      "guidance": {"step": 2, "action": "Warm the beans", "utensil": "Small saucepan and spoon", "tip": "Stir the drained beans gently as they heat so they warm evenly."},
+      "step_options": {
+        "3": {"text": "Serve the beans and tomatoes over the rice.", "extras": {"cheese": "Top with cheese."}}
+      }
     },
     {
       "title": "Spinach tomato omelet",
       "minutes": 10, "effort": "low", "cleanup": "minimal",
       "required": ["eggs", "spinach", "tomatoes"],
       "optional": ["cheese"],
-      "steps": ["Whisk the eggs and chop the tomatoes.", "Cook the tomatoes and spinach in a skillet.", "Add eggs and cook until firm, then fold and serve."]
+      "steps": ["Whisk the eggs and chop the tomatoes.", "Cook the tomatoes and spinach in a skillet.", "Add eggs and cook until firm, then fold and serve."],
+      "guidance": {"step": 3, "action": "Lift and fold", "utensil": "Rubber spatula", "tip": "Slide the flexible edge under the set eggs and fold the omelet in half.", "visual": "fold"}
     },
     {
       "title": "Bean & egg breakfast bowl",
       "minutes": 12, "effort": "low", "cleanup": "minimal",
       "required": ["black beans", "eggs", "rice"],
       "optional": [],
-      "steps": ["Cook rice according to the package directions.", "Drain and heat the beans.", "Cook the eggs and serve over the rice and beans."]
+      "steps": ["Cook rice according to the package directions.", "Drain and heat the beans.", "Cook the eggs and serve over the rice and beans."],
+      "guidance": {"step": 3, "action": "Assemble the bowl", "utensil": "Serving spoon", "tip": "Spoon the warm beans over the rice, then add the cooked eggs."}
     },
     {
       "title": "Garlic tomato pasta",
       "minutes": 20, "effort": "low", "cleanup": "moderate",
       "required": ["pasta", "tomato sauce", "garlic"],
       "optional": ["olive oil", "cheese", "spinach"],
-      "steps": ["Boil the pasta in salted water until tender, then drain.", "Gently cook sliced garlic in oil for one minute, then add the tomato sauce and simmer for five minutes.", "Toss the pasta in the sauce. Stir in spinach or top with cheese if you have them."]
+      "steps": ["Boil the pasta in salted water until tender, then drain.", "Gently cook sliced garlic in oil for one minute, then add the tomato sauce and simmer for five minutes.", "Toss the pasta in the sauce. Stir in spinach or top with cheese if you have them."],
+      "guidance": {"step": 2, "action": "Simmer the sauce", "utensil": "Saucepan and wooden spoon", "tip": "Look for small bubbles and stir occasionally so the sauce cooks evenly."},
+      "step_options": {
+        "1": {"text": "Boil the pasta in water until tender, then drain.", "extras": {}},
+        "2": {"text": "Soften sliced garlic in a splash of water, then stir in the tomato sauce and simmer for five minutes.", "extras": {"olive oil": "You can soften the garlic in olive oil instead of water."}},
+        "3": {"text": "Toss the pasta in the sauce.", "extras": {"spinach": "Stir in spinach until wilted.", "cheese": "Top with cheese."}}
+      }
     },
     {
       "title": "Cheesy egg quesadilla",
       "minutes": 10, "effort": "low", "cleanup": "minimal",
       "required": ["tortillas", "eggs", "cheese"],
       "optional": ["bell peppers"],
-      "steps": ["Scramble the eggs (with chopped pepper, if using).", "Fill a tortilla with the eggs and cheese and fold it in half.", "Toast in a dry pan for two minutes per side until the cheese melts."]
+      "steps": ["Scramble the eggs (with chopped pepper, if using).", "Fill a tortilla with the eggs and cheese and fold it in half.", "Toast in a dry pan for two minutes per side until the cheese melts."],
+      "guidance": {"step": 3, "action": "Toast and flip", "utensil": "Wide spatula", "tip": "Support the folded tortilla from underneath when turning it so the filling stays inside."},
+      "step_options": {
+        "1": {"text": "Scramble the eggs until set.", "extras": {"bell peppers": "Soften chopped bell peppers in the pan before adding the eggs."}}
+      }
     },
     {
       "title": "Peanut butter banana oats",
       "minutes": 7, "effort": "low", "cleanup": "minimal",
       "required": ["oats", "bananas", "peanut butter"],
       "optional": ["milk", "honey"],
-      "steps": ["Cook the oats with water or milk according to the package directions.", "Slice the banana.", "Top the oats with banana and a spoon of peanut butter, plus honey if you like."]
+      "steps": ["Cook the oats with water or milk according to the package directions.", "Slice the banana.", "Top the oats with banana and a spoon of peanut butter, plus honey if you like."],
+      "guidance": {"step": 1, "action": "Stir gently", "utensil": "Saucepan and spoon", "tip": "Stir along the bottom while the oats cook to keep them from sticking.", "visual": "stir"},
+      "step_options": {
+        "1": {"text": "Cook the oats with water according to the package directions.", "extras": {"milk": "Use milk instead of water if you prefer."}},
+        "3": {"text": "Top the oats with banana and a spoon of peanut butter.", "extras": {"honey": "Drizzle with honey."}}
+      }
     },
     {
       "title": "Tuna melt toast",
       "minutes": 10, "effort": "low", "cleanup": "minimal",
       "required": ["bread", "canned tuna", "cheese"],
       "optional": ["onions"],
-      "steps": ["Drain the tuna and mix it with finely chopped onion, if using.", "Spread the tuna on the bread and cover with cheese.", "Toast or grill until the cheese melts."]
+      "steps": ["Drain the tuna and mix it with finely chopped onion, if using.", "Spread the tuna on the bread and cover with cheese.", "Toast or grill until the cheese melts."],
+      "guidance": {"step": 3, "action": "Melt the topping", "utensil": "Oven-safe tray", "tip": "Watch the toast closely and take it out when the cheese has melted."},
+      "step_options": {
+        "1": {"text": "Drain the tuna.", "extras": {"onions": "Mix in finely chopped onion."}}
+      }
     },
     {
       "title": "Chickpea spinach curry",
       "minutes": 25, "effort": "medium", "cleanup": "moderate",
       "required": ["chickpeas", "tomato sauce", "onions", "spinach"],
       "optional": ["garlic", "rice"],
-      "steps": ["Cook the chopped onion (and garlic) in a little oil until soft.", "Add the drained chickpeas and tomato sauce and simmer for ten minutes.", "Stir in the spinach until wilted. Serve over rice if you have it."]
+      "steps": ["Cook the chopped onion (and garlic) in a little oil until soft.", "Add the drained chickpeas and tomato sauce and simmer for ten minutes.", "Stir in the spinach until wilted. Serve over rice if you have it."],
+      "guidance": {"step": 2, "action": "Simmer gently", "utensil": "Saucepan and wooden spoon", "tip": "Keep the sauce at a gentle bubble while the chickpeas heat through."},
+      "step_options": {
+        "1": {"text": "Soften the chopped onion in a saucepan with a splash of water.", "extras": {"garlic": "Add chopped garlic with the onion."}},
+        "3": {"text": "Stir in the spinach until wilted.", "extras": {"rice": "Serve over cooked rice."}}
+      }
     },
     {
       "title": "Veggie fried rice",
       "minutes": 15, "effort": "low", "cleanup": "moderate",
       "required": ["rice", "eggs", "frozen peas"],
       "optional": ["soy sauce", "onions"],
-      "steps": ["Use cooked, cooled rice, or cook rice first and let it cool.", "Fry the onion and peas, then push them aside and scramble the eggs in the pan.", "Add the rice and stir-fry until hot. Season with soy sauce if you have it."]
+      "steps": ["Use cooked, cooled rice, or cook rice first and let it cool.", "Fry the onion and peas, then push them aside and scramble the eggs in the pan.", "Add the rice and stir-fry until hot. Season with soy sauce if you have it."],
+      "guidance": {"step": 3, "action": "Toss and stir", "utensil": "Wok spatula or wooden spoon", "tip": "Break up clumps and keep the rice moving over the hot pan.", "visual": "stir"},
+      "step_options": {
+        "1": {"text": "Use freshly cooked rice or cooked rice that was cooled promptly and refrigerated.", "extras": {}},
+        "2": {"text": "Fry the peas, push them aside, then scramble the eggs in the pan.", "extras": {"onions": "Fry chopped onion with the peas."}},
+        "3": {"text": "Add the rice and stir-fry until steaming hot throughout.", "extras": {"soy sauce": "Season with soy sauce."}}
+      }
     },
     {
       "title": "Crispy pan potatoes & eggs",
       "minutes": 30, "effort": "medium", "cleanup": "moderate",
       "required": ["potatoes", "eggs"],
       "optional": ["onions", "bell peppers"],
-      "steps": ["Dice the potatoes and cook them in an oiled pan, covered, for fifteen minutes, stirring now and then.", "Add onion and pepper if using and cook uncovered until the potatoes crisp.", "Make two wells, crack in the eggs, cover and cook until set."]
+      "steps": ["Dice the potatoes and cook them in an oiled pan, covered, for fifteen minutes, stirring now and then.", "Add onion and pepper if using and cook uncovered until the potatoes crisp.", "Make two wells, crack in the eggs, cover and cook until set."],
+      "guidance": {"step": 1, "action": "Turn and scrape", "utensil": "Wooden spatula", "tip": "Turn the potatoes occasionally and lift any browned pieces from the pan."},
+      "step_options": {
+        "1": {"text": "Dice the potatoes. Cook them in a covered nonstick pan with a splash of water for about fifteen minutes, stirring occasionally.", "extras": {}},
+        "2": {"text": "Cook uncovered until the potatoes crisp.", "extras": {"onions": "Add chopped onions before crisping.", "bell peppers": "Add chopped bell peppers before crisping."}}
+      }
     },
     {
       "title": "Honey soy tofu rice",
       "minutes": 25, "effort": "medium", "cleanup": "moderate",
       "required": ["tofu", "rice", "soy sauce"],
       "optional": ["honey", "garlic", "frozen peas"],
-      "steps": ["Cook the rice. Press and cube the tofu.", "Fry the tofu until golden, then add a sauce of soy sauce with a little honey and garlic.", "Warm the peas if using, and serve everything over the rice."]
+      "steps": ["Cook the rice. Press and cube the tofu.", "Fry the tofu until golden, then add a sauce of soy sauce with a little honey and garlic.", "Warm the peas if using, and serve everything over the rice."],
+      "guidance": {"step": 1, "action": "Press the tofu", "utensil": "Clean towel and a weight", "tip": "Press out excess moisture before cubing the tofu so it browns more easily."},
+      "step_options": {
+        "2": {"text": "Fry the tofu until golden, then add the soy sauce.", "extras": {"honey": "Mix a little honey into the soy sauce.", "garlic": "Stir chopped garlic into the sauce."}},
+        "3": {"text": "Serve the tofu over the rice.", "extras": {"frozen peas": "Heat the peas according to the package and add them to the bowl."}}
+      }
     },
     {
       "title": "Chicken pepper stir-fry",
       "minutes": 25, "effort": "medium", "cleanup": "moderate",
       "required": ["chicken breast", "bell peppers", "rice"],
       "optional": ["soy sauce", "onions", "garlic"],
-      "steps": ["Cook the rice. Slice the chicken and peppers into strips.", "Stir-fry the chicken until cooked through, then add the peppers and onion and cook for three minutes.", "Season with soy sauce and garlic and serve over the rice."]
+      "steps": ["Cook the rice. Slice the chicken and peppers into strips.", "Stir-fry the chicken until cooked through, then add the peppers and onion and cook for three minutes.", "Season with soy sauce and garlic and serve over the rice."],
+      "guidance": {"step": 2, "action": "Check the chicken", "utensil": "Food thermometer", "tip": "Check the thickest piece. It should reach 165°F (74°C)."},
+      "step_options": {
+        "2": {"text": "Stir-fry the chicken to 165°F (74°C), then add the bell peppers and cook for three minutes.", "extras": {"onions": "Add sliced onions with the bell peppers."}},
+        "3": {"text": "Serve the chicken and peppers over the rice.", "extras": {"garlic": "Stir in chopped garlic for the last minute of cooking.", "soy sauce": "Season with soy sauce."}}
+      }
     },
     {
       "title": "Yogurt banana bowl",
       "minutes": 3, "effort": "low", "cleanup": "minimal",
       "required": ["yogurt", "bananas"],
       "optional": ["oats", "honey", "peanut butter"],
-      "steps": ["Slice the banana over a bowl of yogurt.", "Top with oats, honey or peanut butter if you have them."]
+      "steps": ["Slice the banana over a bowl of yogurt.", "Top with oats, honey or peanut butter if you have them."],
+      "guidance": {"step": 1, "action": "Slice and assemble", "utensil": "Knife and cutting board", "tip": "Slice the banana into bite-sized coins and add them to the yogurt."},
+      "step_options": {
+        "2": {"text": "Serve the bowl cold.", "extras": {"oats": "Sprinkle with oats.", "honey": "Drizzle with honey.", "peanut butter": "Add a small spoonful of peanut butter."}}
+      }
     }
   ]
 }

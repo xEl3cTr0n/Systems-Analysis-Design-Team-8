@@ -1,4 +1,7 @@
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
+from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
@@ -46,6 +49,26 @@ class TeamFeatureTests(TestCase):
         self.assertIn('Freezer', edited['fragments']['pantry_items'])
         item.delete()
         self.assertNotIn('Edit rice', poll(edited['version']).json()['fragments']['pantry_items'])
+
+    def test_poll_fails_closed_when_exclusions_cannot_be_checked(self):
+        with patch('pantry.views.blocked_ingredient_ids', side_effect=DatabaseError), self.assertLogs('pantry'):
+            response = self.client.get(reverse('home'), HTTP_X_PANTRY_VERSION='outdated')
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['owner'], self.sender.pk)
+        self.assertIn('Could not apply ingredient exclusions', response.json()['error'])
+        self.assertNotIn('fragments', response.json())
+        self.assertIn('no-store', response['Cache-Control'])
+
+    def test_hosted_recipe_box_suggests_active_teammates(self):
+        SavedRecipe.remember(self.sender, [{'title': 'My meal'}])
+        User.objects.filter(pk=self.third.pk).update(is_active=False)
+        response = self.client.get(reverse('recipe_box'))
+        self.assertContains(response, 'Send recipe')
+        self.assertContains(response, 'list="teammates"')
+        self.assertContains(response, f'<option value="{self.recipient.username}">')
+        self.assertNotContains(response, f'<option value="{self.sender.username}">')
+        self.assertNotContains(response, f'<option value="{self.third.username}">')
+        self.assertIn('no-store', response['Cache-Control'])
 
     def test_generation_and_assistant_history_survives_new_session(self):
         ConsentRecord.grant(self.sender, ConsentRecord.RECIPE_GENERATION)
