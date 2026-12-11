@@ -31,7 +31,7 @@ log = logging.getLogger('pantry.ai')
 RECIPE_UNAVAILABLE = 'AI recipe generation is unavailable. Try again.'
 RECIPE_REJECTED = 'Could not generate a recipe matching your pantry and filters. Try again.'
 SCAN_UNAVAILABLE = 'Food-item scanning is unavailable. Try again or enter manually.'
-SCAN_NOT_RECOGNIZED = "We couldn't recognize a food item in that photo. Try another photo or enter it manually."
+SCAN_NOT_RECOGNIZED = 'Could not identify this item. Enter it manually or try another photo'
 
 IMAGE_SIGNATURES = (
     (b'\xff\xd8\xff', 'image/jpeg'),
@@ -314,21 +314,22 @@ def check_image(upload):
 RECOGNITION_SCHEMA = {
     'type': 'object',
     'properties': {
-        'recognized': {'type': 'boolean'},
-        'food_name': {'type': 'string'},
+        'food': {'type': ['string', 'null']},
     },
-    'required': ['recognized', 'food_name'],
+    'required': ['food'],
     'additionalProperties': False,
 }
 
 RECOGNITION_PROMPT = (
-    'Identify the single main food item in this photo for a pantry list. '
-    'Give a short, generic grocery name in lower case, such as "eggs", "spinach" or "black beans" '
-    '(no brands, no quantities). If no food item is clearly visible, set recognized to false '
-    'and food_name to an empty string.'
+    'Identify one clearly visible, individual food item in this photo for a pantry list. '
+    'Return ONLY JSON in exactly this shape: {"food": "corn"} or {"food": null}. '
+    'Use a short, generic grocery name in lower case, such as "eggs", "spinach" or "black beans" '
+    '(no brands, no quantities). Do not return a dish, meal, recipe, prepared-food name, object, '
+    'or scene description. If one individual food item is not clearly visible, return {"food": null}.'
 )
 
 DEMO_GENERIC_NAMES = {'img', 'image', 'photo', 'pic', 'picture', 'dsc', 'pxl', 'screenshot', 'scan', 'camera'}
+NON_ITEM_LABELS = {'casserole', 'curry', 'dish', 'food', 'meal', 'salad', 'soup', 'stew'}
 
 
 def recognize_food(data, media_type, filename=''):
@@ -344,31 +345,42 @@ def recognize_food(data, media_type, filename=''):
         from google.genai import types
 
         from . import gemini
-        result, _ = gemini.generate('scan', [
-            types.Part.from_bytes(data=data, mime_type=media_type), RECOGNITION_PROMPT,
-        ], schema=RECOGNITION_SCHEMA)
+        try:
+            result, _ = gemini.generate('scan', [
+                types.Part.from_bytes(data=data, mime_type=media_type), RECOGNITION_PROMPT,
+            ], schema=RECOGNITION_SCHEMA)
+        except AIUnavailable as exc:
+            if str(exc) == 'unparseable':
+                raise NotRecognized() from exc
+            raise
         return _recognized_name(result)
     if provider() != 'anthropic':
         raise AIUnavailable('disabled')
-    result = _call_claude(
-        'scan',
-        max_tokens=1000,
-        output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': RECOGNITION_SCHEMA}},
-        messages=[{
-            'role': 'user',
-            'content': [
-                {'type': 'image', 'source': {
-                    'type': 'base64', 'media_type': media_type, 'data': base64.standard_b64encode(data).decode('ascii'),
-                }},
-                {'type': 'text', 'text': RECOGNITION_PROMPT},
-            ],
-        }],
-    )
+    try:
+        result = _call_claude(
+            'scan',
+            max_tokens=1000,
+            output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': RECOGNITION_SCHEMA}},
+            messages=[{
+                'role': 'user',
+                'content': [
+                    {'type': 'image', 'source': {
+                        'type': 'base64', 'media_type': media_type, 'data': base64.standard_b64encode(data).decode('ascii'),
+                    }},
+                    {'type': 'text', 'text': RECOGNITION_PROMPT},
+                ],
+            }],
+        )
+    except AIUnavailable as exc:
+        if str(exc) == 'unparseable':
+            raise NotRecognized() from exc
+        raise
     return _recognized_name(result)
 
 
 def _recognized_name(result):
-    name = ' '.join(str(result.get('food_name', '')).split())[:100] if isinstance(result, dict) else ''
-    if not (isinstance(result, dict) and result.get('recognized')) or not name:
+    raw = result.get('food') if isinstance(result, dict) else None
+    name = ' '.join(raw.split())[:100] if isinstance(raw, str) else ''
+    if not name or name.casefold() in NON_ITEM_LABELS:
         raise NotRecognized()
     return name

@@ -525,12 +525,18 @@ class AnthropicProviderTests(TestCase):
                 ai.request_recipe(['eggs'], None)
 
     def test_recognition(self):
-        patcher, client = fake_anthropic(api_response({'recognized': True, 'food_name': ' black  beans '}))
+        patcher, client = fake_anthropic(api_response({'food': ' black  beans '}))
         with patcher:
             self.assertEqual(ai.recognize_food(PNG, 'image/png'), 'black beans')
         image = client.beta.messages.create.call_args.kwargs['messages'][0]['content'][0]
         self.assertEqual(image['source']['media_type'], 'image/png')
-        patcher, _ = fake_anthropic(api_response({'recognized': False, 'food_name': ''}))
+        patcher, _ = fake_anthropic(api_response({'food': None}))
+        with patcher, self.assertRaises(ai.NotRecognized):
+            ai.recognize_food(PNG, 'image/png')
+        patcher, _ = fake_anthropic(api_response({'food': 'stew'}))
+        with patcher, self.assertRaises(ai.NotRecognized):
+            ai.recognize_food(PNG, 'image/png')
+        patcher, _ = fake_anthropic(api_response('not json'))
         with patcher, self.assertRaises(ai.NotRecognized):
             ai.recognize_food(PNG, 'image/png')
 
@@ -572,7 +578,7 @@ class ScanFlowTests(Base):
     def test_unrecognized_and_unavailable(self):
         self.allow(ConsentRecord.IMAGE_PROCESSING)
         response = self.client.post(self.url, {'photo': self.photo('IMG_2041.png')})
-        self.assertContains(response, 'recognize a food item')
+        self.assertContains(response, 'Could not identify this item. Enter it manually or try another photo')
         with mock.patch.object(ai, 'recognize_food', side_effect=ai.AIUnavailable('500')):
             response = self.client.post(self.url, {'photo': self.photo()})
         self.assertContains(response, 'Food-item scanning is unavailable. Try again or enter manually.')

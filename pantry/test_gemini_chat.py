@@ -114,10 +114,20 @@ class GeminiProviderTests(TestCase):
             ai.request_recipe(['eggs'], None)
 
     def test_photo_recognition(self):
-        with GeminiPatch(fake_response({'recognized': True, 'food_name': 'Green  apples'})) as g:
+        with GeminiPatch(fake_response({'food': 'Green  apples'})) as g:
             self.assertEqual(ai.recognize_food(b'\x89PNG\r\n\x1a\n', 'image/png'), 'Green apples')
         part = g.kwargs['contents'][0]
         self.assertEqual(part.inline_data.mime_type, 'image/png')
+        schema = g.kwargs['config'].response_json_schema
+        self.assertEqual(schema['properties']['food']['type'], ['string', 'null'])
+        self.assertIn('Return ONLY JSON', g.kwargs['contents'][1])
+        for payload in ({'food': None}, {'food': 'stew'}):
+            with GeminiPatch(fake_response(payload)):
+                with self.assertRaises(ai.NotRecognized):
+                    ai.recognize_food(b'\x89PNG\r\n\x1a\n', 'image/png')
+        with GeminiPatch(fake_response('not json')):
+            with self.assertRaises(ai.NotRecognized):
+                ai.recognize_food(b'\x89PNG\r\n\x1a\n', 'image/png')
 
 
 class ChatBase(TestCase):
